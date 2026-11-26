@@ -347,7 +347,7 @@ webpack 在客户端和服务端两遍都报 `Critical dependency: the request o
 两节；这里只留这一层实测到的那一条：
 
 - **直达一条深链时 Redoc 的正文比「先打开再点下去」短**：它从地址指的那一格往下铺，标题清单少
-  两条（只有 `列出订单`、`新建订单` 这两个 `h2`，API 标题与分组那两条不在）。那是 Redoc 自己的
+  两条（只有 `列出订单`、`新建订单` 这两个 `h3`，API 标题与分组那两条不在）。那是 Redoc 自己的
   路由行为，不是本层丢了内容，所以 e2e 两条用例各钉各的清单，没有共用一句判据。
 
 框内 → 外层那一条由 `redoc-ui.tsx` 里那个 `LocationMirror` 站在 `HashRouter` 里面用
@@ -358,7 +358,7 @@ iframe-protocol 的「四个方向各走一条路」一节。**那条框内路�
 ## AsyncAPI 3：换一把 spec 键，同一份渲染路径
 
 `aas3:` 与 `oas3:` 是同一组 spec 键（`oas3:` 摆 OpenAPI、`aas3:` 摆 AsyncAPI 3），本层拿到的都
-只是一个地址，判据在厂商那边：Redoc 3 认文档里 `asyncapi:` 那一格（`redoc@3.1.0` 的 bundle 里有
+只是一个地址，判据在厂商那边：Redoc 3 认文档里 `asyncapi:` 那一格（`redoc@3.2.0` 的 bundle 里有
 `asyncapi.startsWith('3.')` 这一格，`SpecType` 枚举是 `'openapi' | 'asyncapi' | 'graphql'`）。
 所以本层**一行代码都不用改**：spec 键 → 送进框内的那份 frontmatter → 组件那份 `url` →
 `RedocStandalone` 的 `specUrl`，这一条路与文档类型无关。

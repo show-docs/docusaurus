@@ -112,9 +112,13 @@ When('我点开 Redoc 左栏里的新建订单那条接口', async ({ page }) =>
 */
 Then('Redoc 的详情面板换成那条接口，外层地址也跟着换', async ({ page }) => {
   await expect(
-    root(page).locator('h1, h2'),
+    root(page).locator('h1, h2, h3'),
     '接口详情没渲染出来',
   ).toContainText(['Redoc 演示 API (1.0.0)', 'orders', '列出订单', '新建订单']);
+  await expect(
+    root(page).locator('h3', { hasText: '新建订单' }),
+    'Redoc 3.2.0 的接口标题应使用 h3，兼容按标题层级定位的自定义样式',
+  ).toBeVisible();
   await expect(page).toHaveURL(
     /\/theme-redoc\/docs\/redoc-demo#\/orders\/createorder$/,
   );
@@ -124,13 +128,13 @@ Then('Redoc 的详情面板换成那条接口，外层地址也跟着换', async
 地址里那一段指哪条接口，框里的正文区就摆哪条接口。
 
 这一句**不复用**上一条：那一条是「先打开这一页再点下去」的判据，四条标题都在。整页直达时
-Redoc 从地址指的那一格往下铺，实测 DOM 里只有「列出订单」「新建订单」这两个 `h2`，
+Redoc 从地址指的那一格往下铺，实测 DOM 里只有「列出订单」「新建订单」这两个 `h3`，
 API 标题与分组那两条不在 —— 那是它自己的路由行为，不是本层丢了内容，所以这里按直达那一份
 清单钉。
 */
 Then('Redoc 框里摆的是地址里那条接口', async ({ page }) => {
   await expect(
-    root(page).locator('h1, h2'),
+    root(page).locator('h1, h2, h3'),
     '框里的正文区没摆出地址里那条接口：那一段没送进框里',
   ).toContainText(['列出订单', '新建订单']);
 });
