@@ -125,6 +125,70 @@ Then('Redoc 的详情面板换成那条接口，外层地址也跟着换', async
 });
 
 /**
+必填属性排在可选属性前面。
+
+厂商那一格是 `sortRequiredPropsFirst`：有 `required` 表的 schema 先把必填项按表里那串顺序
+提前，其余项跟在后头；没有 `required` 表的顺序不变。示例那份 `static/openapi-redoc.yaml` 的
+`OrderDraft` 里有一条可选的 `note`，故意写在两个必填项中间（`item`、`quantity`）—— 厂商默认
+`false` 时它照书写顺序摆，开了之后被推到 `quantity` 后面。这一句按「同一份 schema 里 `note`
+是不是最后一个」判，不押某一个类的具体顺序；Redoc 给每个 schema 的那些 `schema-property-item`
+共用同一个父格，所以按父格分组，组里出现 `note` 的就都得把它排在末尾。
+
+选择器认的是 Redoc 自己那两格语义类名（`schema-property-item` / `schema-name`），不是
+styled-components 那串哈希 —— 后者换个版本就重排（实测 3.2.0 上两格都还在）。
+*/
+Then('Redoc 把必填属性排在可选属性前面', async ({ page }) => {
+  // 详情标题先出来不代表 schema 已经铺开；等那条可选属性自己出现再量顺序。
+  await expect(
+    frameDoc(page)
+      .locator('.schema-name')
+      .filter({ hasText: /^note$/ })
+      .first(),
+    '示例 schema 的可选属性 `note` 还没渲染出来',
+  ).toBeVisible();
+
+  const groups = await frameDoc(page)
+    .locator('html')
+    .evaluate((html) => {
+      const doc = html.ownerDocument;
+      const parents: Element[] = [];
+      const groups: string[][] = [];
+
+      for (const item of doc.querySelectorAll('.schema-property-item')) {
+        const name = item.querySelector('.schema-name')?.textContent?.trim();
+        const parent = item.parentElement;
+
+        if (!name || parent === null) {
+          continue;
+        }
+
+        const index = parents.indexOf(parent);
+
+        if (index === -1) {
+          parents.push(parent);
+          groups.push([name]);
+        } else {
+          groups[index]?.push(name);
+        }
+      }
+
+      return groups.filter((names) => names.includes('note'));
+    });
+
+  expect(
+    groups.length,
+    '框里找不到带可选属性 `note` 的 schema，示例那份 yaml 或选择器先失效了',
+  ).toBeGreaterThan(0);
+
+  for (const names of groups) {
+    expect(
+      names.at(-1),
+      `可选属性没排到必填属性后面（\`sortRequiredPropsFirst\` 不是 true）：${names.join(' → ')}`,
+    ).toBe('note');
+  }
+});
+
+/**
 地址里那一段指哪条接口，框里的正文区就摆哪条接口。
 
 这一句**不复用**上一条：那一条是「先打开这一页再点下去」的判据，四条标题都在。整页直达时
@@ -151,6 +215,7 @@ Then('Redoc 左栏贴满那一份文档的一屏', async ({ page }) => {
   const box = await menu(page).evaluate((el) => {
     const view = el.ownerDocument.defaultView;
     const rect = el.getBoundingClientRect();
+
     return {
       gapToTop: Math.round(rect.top),
       gapToViewport: Math.round((view?.innerHeight ?? 0) - rect.bottom),
@@ -184,6 +249,7 @@ Redoc 关在自己那份文档里，「不打到站点上」由浏览器给的�
 Then('外层文档里没有 Redoc 的痕迹', async ({ page }) => {
   const state = await page.locator('html').evaluate((el) => {
     const doc = el.ownerDocument;
+
     return {
       styledSheets: [...doc.styleSheets].filter(
         (sheet) =>

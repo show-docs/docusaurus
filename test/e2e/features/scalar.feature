@@ -27,7 +27,8 @@ Feature: theme-scalar
     And Scalar 那颗「问 AI」的按钮不出现
     And Scalar 那颗「试调用」的按钮不出现
     And Scalar 那两颗下载按钮不出现
-    And 左栏底部那一颗换成了 API client，不是 MCP 安装入口
+    And 左栏底部的 MCP 与 API client 入口都不出现
+    And Scalar 不从 fonts.scalar.com 取默认字体
     And Scalar 那条开发者工具栏不出现
     And Scalar 那颗「生成 SDK」的按钮不出现
     And 外层文档里没有 Scalar 的痕迹

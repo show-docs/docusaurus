@@ -13,14 +13,14 @@ configDependencies:
 # 那份 preset 把「Pin pnpm workspace」排在 catalog 那几组前面，一个名字同时是工作区包又在 catalog 里时，
 # 它要的是各包 `package.json` 里直接写 `workspace:^`，写 `catalog:` 会被判成 DiffersToPin。
 catalog:
-  '@docusaurus/babel': '^3.9.2'
-  '@docusaurus/core': '^3.9.2'
-  '@docusaurus/plugin-content-docs': '^3.9.2'
-  '@docusaurus/theme-common': '^3.9.2'
-  '@docusaurus/types': '^3.9.2'
-  '@docusaurus/utils': '^3.9.2'
+  '@docusaurus/babel': '^3.10.2'
+  '@docusaurus/core': '^3.10.2'
+  '@docusaurus/plugin-content-docs': '^3.10.2'
+  '@docusaurus/theme-common': '^3.10.2'
+  '@docusaurus/types': '^3.10.2'
+  '@docusaurus/utils': '^3.10.2'
   react: '~18.3.1'
-  webpack: '^5.112.2'
+  webpack: '^5.113.0'
 
 # `@stoplight/mosaic` 把 `@types/react: ^17` 写成**依赖**（不是 peer），于是同一张图里能同时存在
 # 17 与 18 两份 `@types/react`。Docusaurus 那一串包按 peer 分组存放，peer 里就有这一格，
@@ -43,6 +43,12 @@ overrides:
   # 副本，Node 26 的 SSG 直接报 `useColorMode outside <ColorModeProvider>`（e2e 作业实测）。
   # 钉到一份后两边软链到同一个物理目录，Node 24 / 26 都能构建。
   postcss: ^8.5.33
+  # `@nice-move/eslint-config-*` 0.16.7 把 `eslint-plugin-unicorn` 抬到 80，新增
+  # `prefer-options-parameter` / `prefer-smaller-scope` 等规则，现有代码一次命中 19 条，
+  # 要改 13 个文件（含 `frameDataError` 这类 exported 函数的签名改写）。那轮改写没做完之前
+  # 钉在 0.16.6（unicorn 77），保持 lint 基线不变；改写完成后删掉这两格再升。
+  '@nice-move/eslint-config-base': 0.16.6
+  '@nice-move/eslint-config-react': 0.16.6
 
 # 依赖的安装脚本默认不放行，而且每个被挡住的包都要**点名表态**（true 放行 / false 拒绝），
 # 否则每次 `pnpm install` 都以 `ERR_PNPM_IGNORED_BUILDS` 失败。口径只有一条：
@@ -80,7 +86,7 @@ patchedDependencies:
   # 解析的 TypeScript 看不见它包里那份 `index.d.ts` —— `components/stoplight-ui.tsx` 引 `API` 那一句
   # 报 TS7016。补丁只加 `"types": "./index.d.ts"` 那一格；`types` 既不是 webpack 也不是 Node 的条件名，
   # 产物取的还是 `index.mjs`，运行时一字不变。删掉它的条件：上游在 `.` 那一格里补上 `types`
-  # （latest 9.0.29 仍没有）。pnpm 12 的 `packageExtensions` 试过两次 —— 它既不肯合并 `exports`、
+  # （latest 9.0.30 仍没有）。pnpm 12 的 `packageExtensions` 试过两次 —— 它既不肯合并 `exports`、
   # 也不肯加根上的 `types`，装完 node_modules 里那份清单一个字都没变 —— 所以走补丁。
-  '@stoplight/elements@9.0.29': patches/@stoplight__elements@9.0.29.patch
+  '@stoplight/elements@9.0.30': patches/@stoplight__elements@9.0.30.patch
   react-dom@18.3.1: patches/react-dom@18.3.1.patch

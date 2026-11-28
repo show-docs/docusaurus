@@ -131,6 +131,12 @@ components:
         item:
           description: 商品名
           type: string
+        # 这一条是可选的，故意写在两个必填项中间：Redoc 的 `sortRequiredPropsFirst` 会把它排到
+        # `quantity` 后面，e2e 那句「必填属性排在可选属性前面」量的就是这一格（见
+        # `test/e2e/steps/redoc.steps.mts`）。
+        note:
+          description: 备注（可选）
+          type: string
         quantity:
           type: integer
           minimum: 1

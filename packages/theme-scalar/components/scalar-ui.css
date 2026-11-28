@@ -15,8 +15,8 @@
    都在配置里收，见 `scalar-ui.tsx`。 */
 
 /* 左栏底部那一整格：里面是「Powered by Scalar」那条外链、Scalar 那张推广位，还有 CTA 那一行
-   （`mcp.disabled` 之后换出来的那颗 `a.open-api-client-button` 就住在这一行里，实测它与署名
-   `display: none` 同格，所以整行也看不见）。
+   （MCP 与 API client 那两颗都已在配置里断掉，见 `scalar-ui.tsx` 的 `mcp` 与 `hideClientButton`；
+   这一格收的是署名与推广位）。
    认的是它**是什么**（装着指向 scalar.com 那条 powered-by 链接的 `aside` 直接子格），
    不是 Tailwind 那串 `flex flex-col gap-3 px-3 pb-3` —— 换个版本类名就重排。
 

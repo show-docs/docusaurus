@@ -50,6 +50,7 @@ export function ScalarUI(props: ScalarUIProps) {
 
   useEffect(() => {
     const host = hostRef.current;
+
     if (host === null) {
       return undefined;
     }
@@ -74,6 +75,12 @@ export function ScalarUI(props: ScalarUIProps) {
       // 以及「页面开着时换操作系统主题会把钉住的那格重落一遍」那一格窄缝，记在包 `docs/internals.md` 的
       // 「亮暗模式」一节。
       forceDarkModeState: isDarkColorModeAtLoad() ? 'dark' : 'light',
+      // 左栏底部那一格里的 API client 入口（`a.open-api-client-button`，指向 `client.scalar.com`）。
+      // 厂商那条 CTA 的选择写在 `ApiReference.vue` 的 `sidebarCta` 里：`mcp.disabled` 为真时返回
+      // `hideClientButton ? null : 'client'`，所以只钉 `mcp.disabled` 的话，MCP 那两颗没了、换出来的
+      // 仍是这一颗。这一格本来就被 `scalar-ui.css` 连署名一起收成 `display: none`，但 DOM 里留一颗
+      // 指向第三方客户端的入口没有意义 —— 这一条把它从生成那一步就断掉，CSS 只管署名那一格。
+      hideClientButton: true,
       // 左栏底部 Scalar 自己那颗亮暗开关（实测露出来时是一份 `aria-label="Set dark mode"` 的元素，
       // 没有 `data-testid`；e2e 那条判据认这个标识）。配色已由站点开关驱动，留着它就是一颗跟 navbar
       // 那颗重复、还会把选择写进 `localStorage` 的按钮。厂商的渲染条件是
@@ -91,9 +98,9 @@ export function ScalarUI(props: ScalarUIProps) {
       // 那句换不动的硬编码英文，记在包 `docs/internals.md` 的「界面文案」一节。
       localization: { locale: 'zh-cn' },
       // 左栏底部那两颗「Generate MCP」/「Connect MCP」。厂商那一格（`sidebarCta`）按 `mcp.disabled`
-      // 优先，钉成 disabled 就直接退回 API client 那颗入口；不给时按「本机摆 explore、线上摆 client」走，
-      // 于是本地与线上又是两个形状。这一格与署名同住，本来就被 `scalar-ui.css` 收成 `display: none`，
-      // 钉的是 DOM 里那一颗是谁。
+      // 优先，钉成 disabled 就退回 API client 那颗入口（再由 `hideClientButton` 断掉）；不给时按
+      // 「本机摆 explore、线上摆 client」走，于是本地与线上又是两个形状。这一格与署名同住，本来就被
+      // `scalar-ui.css` 收成 `display: none`，钉的是这一格根本不生成。
       mcp: { disabled: true },
       onSidebarClick: (href: string): void => {
         // 只要 `#` 那一段：外层地址栏里别的什么都不该被框里改掉（见 `@show-docs/docusaurus-theme-component-page` 的 `useFrameHandshake`）。
@@ -114,6 +121,13 @@ export function ScalarUI(props: ScalarUIProps) {
       // 也是给厂商哪天默认载上时留的防线。
       telemetry: false,
       url,
+      // 厂商默认值 `true`：主题那一份样式里会带出 14 条 `@font-face`，`src` 指向
+      // `https://fonts.scalar.com/…`（实测浏览器会真的去取 `inter-latin.woff2` 与 `mono-latin.woff2`）。
+      // 这是一份文档站点，不该因为打开一页就去第三方字体服务器报到；关掉之后那 14 条规则与对应的
+      // 请求一起消失，字体回落到系统那套（`--scalar-font` 等变量的 fallback 链，见包
+      // `docs/internals.md` 的「样式」一节）。厂商读它的那一处是
+      // `getThemeStyles(theme, { fonts: withDefaultFonts })`，e2e 同时钉 CSSOM 与框内资源条目。
+      withDefaultFonts: false,
     });
 
     const onHashChange = (): void => {

@@ -164,6 +164,21 @@ Redoc 3.1.0 把亮暗类名写在渲染器自己的包裹节点上（`.redoc.lig
 类名 —— Redoc 自己那份内联脚本写的就是这两格，它另有一个 MutationObserver 盯着 `<html>` 的
 class。
 
+那整份令牌挂在一条 `createGlobalStyle` 上，Redoc 3.2.0 还给它配了一个 stylis 插件
+（`redoc.js` 里的 `Iwe`），`styled-components` 读插件的 `name`，读到空串判不合法。生产构建若走
+SWC 压缩器，默认会把 `var Pwe = [Nwe]` 内联成匿名函数、名字一起收掉，那一层当场抛 #15，
+`:where(:root)` 上的令牌一行都不落地 —— 亮色下看着还正常（文字色回落到站点那一格），切暗色
+整块不变，`frameModeSignal` 读到的两处都是空串。
+
+修法是给压缩器补 `compress.keep_fnames`：名字留在那里即可，之后被 mangle 缩成短名也不影响
+（判据只是非空）。只开这一项、**不要**连 `mangle.keepFnNames` 一起开 —— 后者连函数声明也不让
+改名，而 rspack 会把同一条 chunk 里的模块拼进一个作用域，`@antv/x6-geometry` 等好几个模块
+各自声明了顶层 `function create`，同名的一叠只剩最后一份，ERD 页的边一画就抛
+`Cannot read properties of null (reading 'x')`。本仓站点在 `docusaurus.config.mjs` 里挂了一格
+`keep-function-names` 做这件事；**消费方站点若也开了 `future.v4.fasterByDefault`（rspack + SWC
+压缩），需要在自己的站点配置里补同样一格**（替换 `optimization.minimizer` 里那个
+`SwcJsMinimizerRspackPlugin`，只改 `compress`）。具体写法与实测记在本仓那格配置的注释里。
+
 站点也有一个开关，但形状不一样 —— Docusaurus 写的是 `<html data-theme="light|dark">`。框内那份
 文档不挂站点的 `ColorModeProvider`，那条 `data-theme` 只是加载时内联脚本写死的一份、没人维护，
 所以本层要单独把值送进去。
@@ -278,6 +293,19 @@ AsyncAPI 那一版是同一个机制、另一个 testid：用默认配置渲染�
 `[data-testid="panel-download-asyncapi-description"]`，标题「Download AsyncAPI description」，
 里面那条链接指向那份 `asyncapi.yaml`。所以判据里那一条用的是**前缀**（`[data-testid^="panel-download"]`），
 两种文档类型都收得住。
+
+## 属性顺序：必填在前
+
+`redoc-ui.tsx` 的 `options.sortRequiredPropsFirst: true`。厂商默认 `false`，按 `properties` 的
+书写顺序摆；开了之后，有 `required` 表的 schema 把表里点到的必填项按 `required` 自己的顺序提前，
+其余项跟在后头（实现是 `redoc.js` 里那个 `Fue`，选项本身还认旧名 `requiredPropsFirst`）。两个
+API 层摆同一份文档时顺序因此一致 —— Scalar 那边的默认值是 `orderRequiredPropertiesFirst: true`。
+
+这份示例的 `OrderDraft` 特意留了一条可选的 `note` 夹在两个必填项中间：关着时顺序是
+`item`、`note`、`quantity`，开着之后 `note` 被推到 `quantity` 后面。判据在
+`test/e2e/features/redoc.feature` 第一条用例「Redoc 把必填属性排在可选属性前面」：按每个 schema
+的父格分组，出现 `note` 的那一组里它必须是最后一个（`Order` 那份 allOf 合并出来的顺序也跟着变，
+所以不钉某一个 schema 的完整序列）。
 
 ## 高度：外层给框定高，框内不给 Redoc 定高
 

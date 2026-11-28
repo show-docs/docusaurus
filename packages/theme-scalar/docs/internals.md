@@ -123,6 +123,14 @@ Scalar 那一格也就不会挂载。
 `.scalar-app` 有 3 格，只带 `scalar-api-reference` 的那一颗是布局根（实测 1 格，`aside`、左栏链接
 与正文都在它下面），另外两格是厂商给自己那几格弹层与提示造的（实测其中一格带 `scalar-tooltip`）。
 
+**字体不走第三方**：`withDefaultFonts` 厂商默认 `true`，`getThemeStyles(theme, { fonts })` 会把
+14 条 `@font-face` 拼进框内那份文档的样式里，`src` 全指向 `https://fonts.scalar.com/`；实测打开
+`/theme-scalar/docs/scalar-demo` 会真的去取 `inter-latin.woff2` 与 `mono-latin.woff2`。本层把它
+关掉（`withDefaultFonts: false`）：那 14 条规则与对应请求一起消失，`--scalar-font` /
+`--scalar-font-code` 那两条 fallback 链还在（`ui-sans-serif, system-ui, …` 与 `ui-monospace, …`），
+字体回落到系统那套。e2e 同时量 CSSOM 里还有没有 `fonts.scalar.com` 的规则与框内那份文档的
+resource 条目，两条都为零才算没取。
+
 判据两句，都在 `test/e2e/features/scalar.feature` 第一条用例里：「外层文档里没有 Scalar 的
 痕迹」（`.scalar-app` 0 个、Scalar 渲染出来的文字也不在外层）与「站点自己的
 那几处样式不被 Scalar 改写」（同一批元素在 scalar 页与主页各算一遍 computed style 比相等，不抄
@@ -316,12 +324,14 @@ Scalar 的正文区按需挂载：视口之下还没滚到的那几节不在 DOM
   （class `download-both`）+ 2 颗 `.download-button`，无障碍标签是「下载 AsyncAPI 文档（JSON）」与
   「下载 AsyncAPI 文档（YAML）」。所以 e2e 那句的无障碍标签按中英文两种都收
   （`[aria-label*="下载"], [aria-label*="Download"]`）。
-- **左栏底部那两颗「Generate MCP」/「Connect MCP」**：配置收的（`mcp: { disabled: true }`）。
-  厂商那一格（`sidebarCta`）按 `mcp.disabled` 优先 —— 钉成 disabled 就直接退回 API client 那颗
-  入口；不设时按「本机地址摆 explore、线上摆 client」走，本地与线上又是两个形状。这一层不卖
-  「装进编辑器」那两条链接。**这一格与下面那条署名同住**：左栏底部那一整格（CTA 那一行加署名那一行）
-  本来就被 `scalar-ui.css` 收成 `display: none`，所以 e2e 那句在 **DOM 那一层**判（0 颗带 MCP 字样
-  的按钮或链接、1 颗 `a.open-api-client-button`），按可见性判只会量到我们自己那条 CSS。
+- **左栏底部那两颗「Generate MCP」/「Connect MCP」与它们退回来的 API client 入口**：配置收的
+  （`mcp: { disabled: true }` 与 `hideClientButton: true`）。厂商那一格（`sidebarCta`）按
+  `mcp.disabled` 优先 —— 只钉它的话，MCP 那两颗没了、换出来的是 `a.open-api-client-button`；
+  再加 `hideClientButton` 才让那一格整个返回 `null`。不设时按「本机地址摆 explore、线上摆 client」
+  走，本地与线上又是两个形状。这一层不卖「装进编辑器」那两条链接，也不往左栏留一颗指向
+  `client.scalar.com` 的入口。**这一格与下面那条署名同住**：左栏底部那一整格本来就被
+  `scalar-ui.css` 收成 `display: none`，所以 e2e 那句在 **DOM 那一层**判（0 颗带 MCP 字样的
+  按钮或链接、0 颗 `a.open-api-client-button`），按可见性判只会量到我们自己那条 CSS。
 - **正文顶上那条开发者工具栏**：配置收的（`showDeveloperTools: 'never'`）。Scalar 那一格的默认值
   是 `localhost`，判据是 `isLocalUrl(window.location.href)` —— 站点跑在 `pnpm start` 与 e2e 的本地
   服务上正好命中，于是**同一份产物在本地和线上长得不一样**。本层没有 `workspace`，那条栏真的摆出来
@@ -330,15 +340,16 @@ Scalar 的正文区按需挂载：视口之下还没滚到的那几节不在 DOM
   一颗（那条栏上有一处拷贝入口），框内那份文档里 `.scalar-app` 从 7 颗变成 3 颗（放开这一格量过：
   7 颗，钉死后 3 颗）。**1.76.0 起这一格还顺带收掉两处**：厂商把它递成
   `useGenerateSdk({ disabled: () => showDeveloperTools === 'never' })`，那颗「生成 SDK」于是整个
-  不渲染；厂商 `sidebarCta` 的本机分支也先看它（这一层那格推广位本来就被 `mcp.disabled` 压成
-  API client 那颗入口，厂商这一条是另一条独立的路）。
+  不渲染；厂商 `sidebarCta` 的本机分支也先看它（这一层那格 CTA 本来就被 `mcp.disabled` +
+  `hideClientButton` 收成 `null`，厂商这一条是另一条独立的路）。
 - **左栏底部那条「powered by Scalar」署名与 Scalar 那张推广位**：`scalar-ui.css` 里一条
   `display: none !important` 收掉整格。走 CSS 而不是配置是因为配置里**没有这一格**：查过
   `@scalar/types@0.25.0` 那份 `api-reference-configuration` 的 schema，`hide*` 一共七条
   （`hideDarkModeToggle`、`hideDownloadButton`、`hideSearch`、`hideModels`、`hideModelNames`、
   `hideClientButton`、`hideTestRequestButton`），管署名与推广位的一条都没有。那七条是这一族的名字，
-  与上面「收掉几处」的处数无关；而且 `hideDownloadButton` 这一条本层没有用 —— 它已标 deprecated，
-  下载那一格走的是 `documentDownloadType`。
+  与上面「收掉几处」的处数无关；`hideDownloadButton` 这一条本层没有用 —— 它已标 deprecated，下载
+  那一格走的是 `documentDownloadType`；`hideClientButton` 与 `hideTestRequestButton` 是这一层用了的
+  两条（分别见上面那条 MCP 入口与「Test Request」）。
   选择器认的是**它是什么**（装着指向 `https://scalar.com/?utm_source=powered-by` 那条链接的
   `aside` 直接子格），不是 Tailwind 那串 `flex flex-col gap-3 px-3 pb-3` —— 换个版本类名就重排。
   收的是那一整格，但**左栏整格不收**：`e2e` 里配了一句「左栏那一格还在」。
@@ -428,8 +439,9 @@ Scalar 的正文区按需挂载：视口之下还没滚到的那几节不在 DOM
   不在（0 颗 `aria-label*="Set "`）、那条开发者工具栏也不在（0 颗 `.api-reference-toolbar`）、
   那颗「Ask AI」也不在（0 颗文案为「Ask AI」的按钮）、那颗「Test Request」也不在（0 颗文案含
   Test Request 的按钮）、正文顶上那一格下载也不在（0 颗 `.download-container` 与 `.download-button`，
-  再补一条 0 颗 `aria-label*="OpenAPI"` 兜类名哪天换掉），左栏底部那一颗是 `a.open-api-client-button`（1 颗）而不是 MCP 那两颗
-  （0 颗带 MCP 字样的按钮或链接）、接口标题旁那颗 `createOrder` 徽标在，
+  再补一条 0 颗 `aria-label*="OpenAPI"` 兜类名哪天换掉），左栏底部的 MCP 那两颗与
+  `a.open-api-client-button` 都是 0 颗、样式里指向 `fonts.scalar.com` 的字体规则与框内资源条目
+  也是 0、接口标题旁那颗 `createOrder` 徽标在，
   署名那一格 `display: none` 而左栏整格还在、那颗「生成 SDK」整个不在 DOM 里（0 颗
   `.generate-sdk-button` 与 `.selected-client-action` —— 1.76.0 起厂商跟着 `showDeveloperTools`
   一起收，见「收掉的几处」一节）；17 颗代码块复制
@@ -471,15 +483,16 @@ Scalar 的正文区按需挂载：视口之下还没滚到的那几节不在 DOM
   这一格与 OpenAPI 那一族同形，不用改。
 - 收掉的那几处在这一版里照旧成立：正文顶上那一格下载仍然不生成（`documentDownloadType: 'none'`
   对 AsyncAPI 一样生效，DOM 里 `.download-container` / `.download-button` 为 0，按无障碍标签认的
-  下载按钮也为 0）、它那颗亮暗开关不见、左栏底部两颗 MCP 入口不见、署名那一格仍被 CSS 收掉。
+  下载按钮也为 0）、它那颗亮暗开关不见、左栏底部 MCP 与 API client 入口都不见、署名那一格仍被
+  CSS 收掉。
 - 界面文案仍是简体那一份（`localization.locale: 'zh-cn'` 对 AsyncAPI 那一套界面也生效）。
 - 亮暗那套不变：落法是 `<body>` 上互斥的两个类名，与文档类型无关。
 
 判据只钉「形状」不钉「哪一行」：通道名、操作名、标题都取自那份文档的原文，改了文档就要改用例。
 
 没实测到的：GraphQL 那一种入口；Scalar 的 `hideModels` 那一类配置项没有逐条验，
-本层只用了 `agent`、`darkMode`、`forceDarkModeState`、`hideDarkModeToggle`、
-`hideTestRequestButton`、`localization`、`mcp`、`onSidebarClick`、`showDeveloperTools`、
-`showOperationId`、`telemetry`、`url` 这十二格。其中每一条都对着 `@scalar/types@0.25.0` 那份
-`api-reference-configuration` 的 schema 与装好的 `@scalar/api-reference@1.76.4` 里读它的那一处核过，
-不是照着别的版本的文档抄的。
+本层只用了 `agent`、`darkMode`、`documentDownloadType`、`forceDarkModeState`、`hideClientButton`、
+`hideDarkModeToggle`、`hideTestRequestButton`、`localization`、`mcp`、`onSidebarClick`、
+`showDeveloperTools`、`showOperationId`、`telemetry`、`url`、`withDefaultFonts` 这十五格。其中每一条
+都对着 `@scalar/types` 那份 `api-reference-configuration` 的 schema 与装好的
+`@scalar/api-reference` 里读它的那一处核过，不是照着别的版本的文档抄的。

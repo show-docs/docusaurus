@@ -31,12 +31,22 @@ const LocationMirror = createLocationMirror(useLocation);
 // （改之前实测框内正文第一格就是 `data-testid="panel-download-openapi-description"`）。那条地址是
 // 站点 `static/` 里的那份 yaml，直接给出去只是让人绕开这一页去抓原始文件。
 //
+// `sortRequiredPropsFirst`：先把必填项排出来。厂商默认 `false`，按 `properties` 的书写顺序摆；
+// Scalar 那边默认 `orderRequiredPropertiesFirst: true`，同一份文档在两层里因此会摆出两种顺序。
+// 厂商那一格的做法（`redoc.js` 的 `Fue`）是：有 `required` 表的 schema，把表里点到的必填项按
+// `required` 自己的顺序提前，其余项跟在后头；没有 `required` 表的 schema 顺序不变。取 `true`
+// 与另一条 API 层对齐。
+//
 // `options` 里**没有** `scrollYOffset`：Redoc 渲染时调用那个函数，把返回值写成容器上的
 // `--navbar-height` 与 `--navbar-stack-height`，左栏高度、sticky 停靠位、滚过去的
 // `scroll-margin-top` 全从这两条取值；不给就按 0 算（`redoc` 里那一格是
 // `Math.max(fn?.() ?? 0, 0)`）。本组件只跑在框内那份文档上，那份文档没有 navbar，
 // 量出来本来也是 0，于是连量都省了。高度链的口径在包 `docs/internals.md` 的「高度」一节。
-const options = { disableTelemetry: true, hideDownloadButtons: true } as const;
+const options = {
+  disableTelemetry: true,
+  hideDownloadButtons: true,
+  sortRequiredPropsFirst: true,
+} as const;
 
 export function RedocUI(props: RedocUIProps) {
   // 服务端那一遍不在这里挡：渲染到这一格的只有框内那份文档，而它在那一份数据送达之前显示的是

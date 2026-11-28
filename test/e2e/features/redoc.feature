@@ -14,6 +14,7 @@ Feature: theme-redoc
     Then 三个接口都在 Redoc 的左栏里
     When 我点开 Redoc 左栏里的新建订单那条接口
     Then Redoc 的详情面板换成那条接口，外层地址也跟着换
+    And Redoc 把必填属性排在可选属性前面
     And Redoc 代码块里的复制按钮还在
     And 这一页没有文档正文外壳
     And 这一页没有站点的页脚

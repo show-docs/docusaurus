@@ -67,9 +67,10 @@ URL（跨域时对方需允许 CORS）。命中后整页换成 iframe，不保�
 ## 配置
 
 本包没有插件选项。Redoc 的渲染参数集中在
-`components/redoc-ui.tsx`，当前开启 `disableTelemetry: true`（不把用量
-报出去）与 `hideDownloadButtons: true`（正文最前面那一格「Download OpenAPI description」不生成，
-链接指向的就是本站那份 yaml）。
+`components/redoc-ui.tsx`，当前开启 `disableTelemetry: true`（不把用量报出去）、
+`hideDownloadButtons: true`（正文最前面那一格「Download OpenAPI description」不生成，链接指向的
+就是本站那份 yaml）与 `sortRequiredPropsFirst: true`（有 `required` 表的 schema 把必填项排在
+前面，与 Scalar 那层的默认顺序一致）。
 
 ## 渲染方式
 
@@ -104,6 +105,9 @@ URL（跨域时对方需允许 CORS）。命中后整页换成 iframe，不保�
   Redoc 要渲染的文档」的说明。这一格必须看得见，因为 Redoc 拿到空地址**不报错**，而是把它自己
   那份「No page at this address」摆在正文区，看着像渲染器坏了。
 - spec 地址必须能从浏览器访问；外网地址需要配置 CORS。
+- 站点开了 Docusaurus faster（rspack + SWC 压缩）时，要在站点配置里给客户端压缩器补
+  `compress.keep_fnames`，否则暗色配色整份不生效（细则见[维护者文档](./docs/internals.md)的
+  「亮暗模式」一节）。
 
 ## 相关文档
 

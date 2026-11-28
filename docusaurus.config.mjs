@@ -1,5 +1,7 @@
 import { remarkWordCount } from '@show-docs/docusaurus-theme-word-count/remark';
 
+import { getSwcJsMinimizerOptions } from '@docusaurus/faster';
+
 // 站点根**刻意不是 ESM 包**：根 `package.json` 不写 `"type": "module"`，配置靠 `.mjs` 扩展名拿 ESM。
 // 这是修 `.docusaurus/` 里 `require.resolveWeak` 报错的**唯一**产地 ——
 // webpack 按「扩展名 + 最近 `package.json` 的 `type`」给模块判型：根上写了 `"type": "module"`，
@@ -45,6 +47,67 @@ const docsScope = (path) => ({
   include: DOCS_INCLUDE,
   exclude: DOCS_EXCLUDE,
   remarkPlugins: [remarkWordCount],
+});
+
+/**
+生产构建的 JS 压缩器要在**内联时保留函数名**：rspack 那一支的 SWC 压缩会把
+`var Pwe = [Nwe]` 摊成 `var Zb = [function (e) { … }]`，名字一起收掉。styled-components 6
+在安装 stylis 插件时只要求 `plugin.name` 非空，空名当场抛 #15，Redoc 那层只挂在它下面的
+全局样式（`:where(:root)` 上的整份设计令牌，`--bg-color` 等）一行都不会落地 —— 页面在亮色下
+看着差不多，切到暗色整块不变色，e2e 的配色判据量到的两处都是空串。补的是 `compress` 的
+`keep_fnames`：名字留在那里，之后照常被 mangle 缩成短名也无妨，只要不是空串。
+
+**不要顺手加 `mangle.keepFnNames`**：它连函数声明也不让改名，而 rspack 会把同一条 chunk 里
+的模块拼进一个作用域，`@antv/x6-geometry` 等好几个模块各自声明了顶层 `function create`，
+同名的一叠只剩最后一份 —— `Path.createSegment` 拿到的是 `Registry.create`，ERD 页的边一画
+就抛 `Cannot read properties of null (reading 'x')`。实测加过它，那一页每次加载都挂。
+
+只在 rspack 客户端那一支换：webpack 那一支的压缩器不是同一个类，这里原样放行；服务端编译
+本就 `minimize: false`，没有压缩器可换。厂商那一份 `redoc.standalone.js` 里这个名字还在
+（6.5.3 时代打的包），是我们这一遍再压缩时丢的；等 redoc 自己把插件名用
+`Object.defineProperty` 钉住之后，这一格就能删。
+*/
+const keepFunctionNames = () => ({
+  name: 'keep-function-names',
+  configureWebpack(config, isServer, utils) {
+    if (isServer || utils.currentBundler.name !== 'rspack') {
+      return;
+    }
+
+    const { SwcJsMinimizerRspackPlugin } = utils.currentBundler.instance;
+    const minimizers = config.optimization?.minimizer;
+
+    if (!Array.isArray(minimizers)) {
+      return;
+    }
+
+    const isSwc = (minimizer) =>
+      minimizer instanceof SwcJsMinimizerRspackPlugin;
+    const swcOptions = getSwcJsMinimizerOptions();
+    const next = minimizers.map((minimizer) =>
+      isSwc(minimizer)
+        ? new SwcJsMinimizerRspackPlugin({
+            // 与官方那一份同形（`minify` 要在这一层给，少了它插件什么都不做）。只补 `compress`
+            // 的 `keep_fnames`，别碰 `mangle`：理由见上面那一格。
+            minimizerOptions: {
+              minify: true,
+              ...swcOptions,
+              compress: { ...swcOptions.compress, keep_fnames: true },
+            },
+          })
+        : minimizer,
+    );
+
+    if (next.every((minimizer, index) => minimizer === minimizers[index])) {
+      return;
+    }
+
+    // 数组要整份替换：默认的 merge 策略会把两份压缩器拼起来，旧的仍然跑一遍。
+    return {
+      mergeStrategy: { 'optimization.minimizer': 'replace' },
+      optimization: { minimizer: next },
+    };
+  },
 });
 
 const config = {
@@ -223,6 +286,9 @@ const config = {
     // 在这里按包名挂上。
     // 这个插件没有主题目录，不参与上面的层栈推导（见 layers.mts 的过滤口径）。
     '@show-docs/docusaurus-plugin-lazy-compilation',
+    // 生产构建的 JS 压缩器保留函数名（理由见上面那一格）。它有 `configureWebpack` 生命周期，
+    // 不是站点配置的顶层字段，所以按插件对象挂进来；没有主题目录，不参与层栈推导。
+    keepFunctionNames,
   ],
 
   presets: [
@@ -242,8 +308,8 @@ const config = {
         // 所以内容根那一格本身没有单独的地址。
         // `themes/` 那一族走的是上面单独挂的那份实例，形状与这里同构，地址多 `/themes` 一段。
         // include 因此按包点名，而不是 `**/*.md`：包根下那些只给仓库读者看的说明
-        //（包根上的其他 md、`*/build/` 里的产物）不进站点；仓库根那些说明
-        //（根 README、`tools/README.md`、`src/theme/README.md`、`test/README.md`）在内容根之外。
+        // （包根上的其他 md、`*/build/` 里的产物）不进站点；仓库根那些说明
+        // （根 README、`tools/README.md`、`src/theme/README.md`、`test/README.md`）在内容根之外。
         // 每一格对应哪个包、顺序怎么来，见 `sidebars.mts`（扫目录得到，没有手抄的清单）。
         docs: {
           routeBasePath: '/',
@@ -252,7 +318,7 @@ const config = {
         },
         blog: false,
         // 站点自己那份样式表：眼下只有那条四层链最外层 `[SITE]` 那道彩色虚线
-        //（`src/css/custom.css` 没有自动生效的约定，必须由这里点名，路径按站点根算）。
+        // （`src/css/custom.css` 没有自动生效的约定，必须由这里点名，路径按站点根算）。
         theme: {
           customCss: './src/css/custom.css',
         },
@@ -261,7 +327,7 @@ const config = {
   ],
 
   // CSS 压缩器：官方默认是 cssnano 预设 + clean-css，其中 **clean-css 不认识 CSS Nesting**
-  //（`&[data-v-…]` 那种）；`csso` 只是 css-minimizer-webpack-plugin 带来的备选，默认没走它。
+  // （`&[data-v-…]` 那种）；`csso` 只是 css-minimizer-webpack-plugin 带来的备选，默认没走它。
   // `@scalar/api-reference` 那份样式表正好含嵌套，于是产物里 `@container client-libraries-list`
   // 那段被吃掉一条 `.client-libraries__select`，边界上还多出一个 `}`（括号总账 -1），
   // PostCSS 与 clean-css 各报一次，看着像「两条告警」，其实是同一个坏点。

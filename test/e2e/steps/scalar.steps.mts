@@ -295,23 +295,24 @@ Then('Scalar 那两颗下载按钮不出现', async ({ page }) => {
 });
 
 /**
-左栏底部那颗「Generate MCP」/「Connect MCP」（简体那份是「生成 MCP」/「连接 MCP」）的安装入口
-不出现，摆出来的是 API client 那一颗。
+左栏底部那一格的两颗入口都不出现：「Generate MCP」/「Connect MCP」（简体那份是「生成 MCP」/
+「连接 MCP」）与 API client 那颗。
 
-厂商那一格的判据是「配置里 `mcp.disabled` 优先 —— 给了它就直接退回 API client 那颗；不给时按
-「本机地址摆 explore、线上摆 client」走」（`ApiReference.vue.script.js` 的 `sidebarCta`），于是
-不设这一格时本地与线上又是两个形状。那两颗的文案取自本地化表（`mcp.generate` / `mcp.connect`），
-没有 `data-testid`；两种语言里那一段「MCP」都是拉丁字母，所以 `/\bmcp\b/i` 一条就够。
+厂商那一格的判据是「配置里 `mcp.disabled` 优先 —— 给了它就退回 API client 那颗（除非
+`hideClientButton` 也是 true）；不给时按「本机地址摆 explore、线上摆 client」走」
+（`ApiReference.vue` 的 `sidebarCta`，本层两条都钉成 true，于是这一格整个返回 `null`），不设时
+本地与线上又是两个形状。那两颗的文案取自本地化表（`mcp.generate` / `mcp.connect`），没有
+`data-testid`；两种语言里那一段「MCP」都是拉丁字母，所以 `/\bmcp\b/i` 一条就够。API client 那颗
+认厂商给它挂的类名 `open-api-client-button`（实测它是左栏底部一颗 `<a>`，`href` 指向
+`client.scalar.com`），不押文案，因为文案跟着 locale 走（实测英文 `Open API Client`、简体
+「打开 API 客户端」）。
 
-两句一起写，都在 **DOM 那一层**判：先钉 MCP 那两颗一颗都没有（按钮与链接都算），再钉换出来的
-那颗确实是 API client 入口 —— 判据认的是厂商给它挂的类名 `open-api-client-button`（实测它是左栏
-底部一颗 `<a>`，`href` 指向 `client.scalar.com`），不押文案，因为那颗的文案跟着 locale 走
-（实测英文 `Open API Client`、简体「打开 API 客户端」）。这里也不能按可见性判：左栏底部这一整格
-本来就归下面那条「powered by Scalar」收掉了（`scalar-ui.css` 那条 `display: none` 落的是这一格，
-署名那行和 CTA 那一行同住），可见性判据只会量到我们自己那条 CSS。只钉前一句也不行 —— 整格没了
-的时候计数同样是 0。这一句钉的是配置换出来的是哪一颗，与它可见不可见无关。
+两句一起写，都在 **DOM 那一层**判：MCP 那两颗一颗都没有（按钮与链接都算），API client 那颗也是
+0。这里不能按可见性判：左栏底部这一整格归下面那条「powered by Scalar」收掉了（`scalar-ui.css`
+那条 `display: none` 落的是这一格），可见性判据只会量到我们自己那条 CSS。只钉 MCP 那一句也不行
+—— 整格没了的时候计数同样是 0；第二句钉的是配置把回退的那一颗也断掉了，而不是它碰巧看不见。
 */
-Then('左栏底部那一颗换成了 API client，不是 MCP 安装入口', async ({ page }) => {
+Then('左栏底部的 MCP 与 API client 入口都不出现', async ({ page }) => {
   await expect(
     frameDoc(page)
       .locator('button, a')
@@ -321,8 +322,56 @@ Then('左栏底部那一颗换成了 API client，不是 MCP 安装入口', asyn
 
   await expect(
     frameDoc(page).locator('a.open-api-client-button'),
-    '左栏底部那一颗不是 API client 入口（`mcp.disabled` 换出来的是别的东西）',
-  ).toHaveCount(1);
+    '框里还有 API client 那颗入口（`hideClientButton` 不是 true）',
+  ).toHaveCount(0);
+});
+
+/**
+Scalar 不从 `fonts.scalar.com` 取默认字体。
+
+厂商默认值是 `withDefaultFonts: true`，主题样式里会带出 14 条 `@font-face`，浏览器会去
+`https://fonts.scalar.com/` 取 `inter-latin.woff2` 与 `mono-latin.woff2`（实测）。本层把它关了
+（`scalar-ui.tsx` 的 `withDefaultFonts: false`）：打开一页文档不该顺带往第三方字体服务器报到。
+
+两句一起量框内那份文档：一句查样式表里还剩不剩指向那个域名的字体规则，一句查这份文档的资源
+条目里有没有发往那个域名的请求。前者兜「规则还在、只是这一屏没用到字体」，后者兜「规则换了
+写法、请求却还在发」；两条都为空才是真的没取。
+*/
+Then('Scalar 不从 fonts.scalar.com 取默认字体', async ({ page }) => {
+  const state = await frameDoc(page)
+    .locator('html')
+    .evaluate((html) => {
+      const doc = html.ownerDocument;
+      let fontFaceRules = 0;
+
+      for (const sheet of doc.styleSheets) {
+        try {
+          for (const rule of sheet.cssRules) {
+            if (/fonts\.scalar\.com/.test(rule.cssText)) {
+              fontFaceRules += 1;
+            }
+          }
+        } catch {
+          // 跨源样式表读不到规则；Scalar 那两份样式都是同源产物，读不到就不是这里该关心的。
+        }
+      }
+
+      return {
+        fontFaceRules,
+        fontRequests: performance
+          .getEntriesByType('resource')
+          .filter((entry) => entry.name.includes('fonts.scalar.com')).length,
+      };
+    });
+
+  expect(
+    state.fontFaceRules,
+    '框内样式里还有 fonts.scalar.com 的 @font-face（`withDefaultFonts` 不是 false）',
+  ).toBe(0);
+  expect(
+    state.fontRequests,
+    '框内那份文档仍在向 fonts.scalar.com 请求字体（`withDefaultFonts` 不是 false）',
+  ).toBe(0);
 });
 
 /**
@@ -409,6 +458,7 @@ Then('Scalar 那颗「生成 SDK」的按钮不出现', async ({ page }) => {
 Then('外层文档里没有 Scalar 的痕迹', async ({ page }) => {
   const state = await page.locator('html').evaluate((el) => {
     const doc = el.ownerDocument;
+
     return {
       appCount: doc.querySelectorAll('.scalar-app').length,
       hasSpecText: (doc.body.textContent ?? '').includes('Scalar 演示 API'),
@@ -538,6 +588,7 @@ Then('Scalar 左栏贴满那一份文档的一屏', async ({ page }) => {
   const box = await menu(page).evaluate((el) => {
     const view = el.ownerDocument.defaultView;
     const rect = el.getBoundingClientRect();
+
     return {
       gapToTop: Math.round(rect.top),
       gapToViewport: Math.round((view?.innerHeight ?? 0) - rect.bottom),

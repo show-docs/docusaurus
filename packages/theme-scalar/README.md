@@ -69,7 +69,9 @@ URL（跨域时对方需允许 CORS）。命中后整页换成 iframe，不保�
 本包没有插件选项。Scalar 的渲染参数集中在
 `components/scalar-ui.tsx`：界面语言为简体中文
 （`localization.locale: 'zh-cn'`），并关闭了 Test Request、Ask AI、暗色切换、正文顶上那一格
-下载等入口。语言值要使用 Scalar 内置的小写连字符 id（例如 `zh-cn`，不是 `zh-CN`）。
+下载、左栏底部的 MCP 与 API client 入口，以及 Scalar 默认那套第三方字体（`withDefaultFonts:
+false`，不再向 `fonts.scalar.com` 取字体，回落到系统字体）。语言值要使用 Scalar 内置的小写
+连字符 id（例如 `zh-cn`，不是 `zh-CN`）。
 
 ## 渲染方式
 
