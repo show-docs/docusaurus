@@ -6,9 +6,8 @@
    「样式」一节。 */
 
 /* 收掉一处 Scalar 自己送出来的东西：左栏底部那一格署名与推广位。
-   是 `display: none`（带 `!important`，理由记在下面那条规则的注释里）：元素仍留在 DOM 里，
-   e2e 那句按可见性判、不按数量判（与 `theme-redoc` 那三处同口径）。
-   为什么不走配置：`@scalar/types` 那份
+   是 `display: none`：元素仍留在 DOM 里，e2e 那句按可见性判、不按数量判（与 `theme-redoc`
+   那三处同口径）。为什么不走配置：`@scalar/types` 那份
    `api-reference-configuration` 的 schema 里 `hide*` 一共七条（`hideDarkModeToggle`、
    `hideDownloadButton`、`hideSearch`、`hideModels`、`hideModelNames`、`hideClientButton`、
    `hideTestRequestButton`），没有一条管署名与推广位 —— 亮暗开关、试调用、MCP 入口那些有配置的，
@@ -20,14 +19,13 @@
    认的是它**是什么**（装着指向 scalar.com 那条 powered-by 链接的 `aside` 直接子格），
    不是 Tailwind 那串 `flex flex-col gap-3 px-3 pb-3` —— 换个版本类名就重排。
 
-   `!important` 不是习惯性手滑，是被它的构建配置逼的：Scalar 那份 `style.css` 的 Tailwind 编译
-   开了 `important: '.scalar-app'`，每条工具类都写成
-   `.scalar-app:not(#\#):not(#\#):not(#\#):not(#\#) .flex{display:flex}` —— 四个 `:not(#\#)` 各带
-   一个 ID 的量级，实测一条普通选择器的 `display: none` 打不过它（同一条规则注进页面也不生效，
-   加上 `!important` 才生效）。 */
+   权重：1.84 那版厂商的 Tailwind 产物给每条工具类包了四段 `:not(#\#)`（ID 级），当时不带
+   `!important` 的覆盖打不过；1.86.0 换成 Tailwind 4 的 `@layer` / `:where(.scalar-app)` 写法，
+   这一条选择器自身的权重已经够用。实测（1.86.0）：去掉 `!important` 后 e2e 仍绿；把整条规则
+   注掉，「powered by Scalar」那一格立刻可见 —— 规则有负载，`!important` 不再有。 */
 
 .scalar-app.scalar-api-reference
   aside
   > div:has(a[href^='https://scalar.com/?utm_source=powered-by']) {
-  display: none !important;
+  display: none;
 }

@@ -329,9 +329,10 @@ Then('左栏底部的 MCP 与 API client 入口都不出现', async ({ page }) =
 /**
 Scalar 不从 `fonts.scalar.com` 取默认字体。
 
-厂商默认值是 `withDefaultFonts: true`，主题样式里会带出 14 条 `@font-face`，浏览器会去
-`https://fonts.scalar.com/` 取 `inter-latin.woff2` 与 `mono-latin.woff2`（实测）。本层把它关了
-（`scalar-ui.tsx` 的 `withDefaultFonts: false`）：打开一页文档不该顺带往第三方字体服务器报到。
+1.85 起厂商改用系统字体栈：`getThemeStyles` 的 `fonts` 选项已废弃（`withDefaultFonts` 随之
+不再有效），主题样式里不再带 14 条指向 `https://fonts.scalar.com/` 的 `@font-face`，浏览器也
+不会去取 `inter-latin.woff2` 与 `mono-latin.woff2`。本层因此删掉了旧版那格配置；这一句钉的是
+厂商默认值，哪天字体再被加回来，这里会先红。
 
 两句一起量框内那份文档：一句查样式表里还剩不剩指向那个域名的字体规则，一句查这份文档的资源
 条目里有没有发往那个域名的请求。前者兜「规则还在、只是这一屏没用到字体」，后者兜「规则换了
@@ -366,11 +367,11 @@ Then('Scalar 不从 fonts.scalar.com 取默认字体', async ({ page }) => {
 
   expect(
     state.fontFaceRules,
-    '框内样式里还有 fonts.scalar.com 的 @font-face（`withDefaultFonts` 不是 false）',
+    '框内样式里又出现了 fonts.scalar.com 的 @font-face（厂商默认值变了）',
   ).toBe(0);
   expect(
     state.fontRequests,
-    '框内那份文档仍在向 fonts.scalar.com 请求字体（`withDefaultFonts` 不是 false）',
+    '框内那份文档仍在向 fonts.scalar.com 请求字体（厂商默认值变了）',
   ).toBe(0);
 });
 

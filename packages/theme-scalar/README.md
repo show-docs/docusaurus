@@ -69,9 +69,9 @@ URL（跨域时对方需允许 CORS）。命中后整页换成 iframe，不保�
 本包没有插件选项。Scalar 的渲染参数集中在
 `components/scalar-ui.tsx`：界面语言为简体中文
 （`localization.locale: 'zh-cn'`），并关闭了 Test Request、Ask AI、暗色切换、正文顶上那一格
-下载、左栏底部的 MCP 与 API client 入口，以及 Scalar 默认那套第三方字体（`withDefaultFonts:
-false`，不再向 `fonts.scalar.com` 取字体，回落到系统字体）。语言值要使用 Scalar 内置的小写
-连字符 id（例如 `zh-cn`，不是 `zh-CN`）。
+下载、左栏底部的 MCP 与 API client 入口。语言值要使用 Scalar 内置的小写连字符 id
+（例如 `zh-cn`，不是 `zh-CN`）。字体自 1.85 起由厂商固定为系统字体栈，不再向
+`fonts.scalar.com` 取字体，本层因此不再配置；e2e 仍在两处钉住这一点。
 
 ## 渲染方式
 
@@ -100,8 +100,8 @@ false`，不再向 `fonts.scalar.com` 取字体，回落到系统字体）。语
 
 ## 已知限制
 
-- 厂商那份样式表（实测 277,962 字节）已在构建期摘成独立产物，只在框内那份文档里被 `<link>`；
-  外层页面不为它多下载一份（每页省下约 359 KB），全站那一份只剩本包自己写的一条规则。
+- 厂商那份样式表（1.86.0 实测 286,138 字节）已在构建期摘成独立产物，只在框内那份文档里被
+  `<link>`；外层页面不为它多下载一份，全站那一份只剩本包自己写的一条规则（113,116 字节）。
   实测数据见 [维护者文档](./docs/internals.md) 的「样式」一节。
 - 站点保留 300px 宽的文档侧栏；Scalar 左栏需要 iframe 宽度至少 1024px 才展开。视口 1280px 时
   iframe 只有 980px，整套 API 导航会收成「打开菜单」抽屉。

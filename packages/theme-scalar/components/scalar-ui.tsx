@@ -121,13 +121,9 @@ export function ScalarUI(props: ScalarUIProps) {
       // 也是给厂商哪天默认载上时留的防线。
       telemetry: false,
       url,
-      // 厂商默认值 `true`：主题那一份样式里会带出 14 条 `@font-face`，`src` 指向
-      // `https://fonts.scalar.com/…`（实测浏览器会真的去取 `inter-latin.woff2` 与 `mono-latin.woff2`）。
-      // 这是一份文档站点，不该因为打开一页就去第三方字体服务器报到；关掉之后那 14 条规则与对应的
-      // 请求一起消失，字体回落到系统那套（`--scalar-font` 等变量的 fallback 链，见包
-      // `docs/internals.md` 的「样式」一节）。厂商读它的那一处是
-      // `getThemeStyles(theme, { fonts: withDefaultFonts })`，e2e 同时钉 CSSOM 与框内资源条目。
-      withDefaultFonts: false,
+      // 1.85 起厂商改用系统字体栈：`getThemeStyles` 的 `fonts` 选项已废弃（`withDefaultFonts`
+      // 随之不再有效），主题样式里不再带 `fonts.scalar.com` 的 `@font-face`。这一格因此不再传；
+      // e2e 仍在 CSSOM 与框内资源条目两处钉「不向那个域名取字体」，防厂商哪天加回来。
     });
 
     const onHashChange = (): void => {

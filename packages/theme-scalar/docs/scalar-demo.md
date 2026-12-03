@@ -32,9 +32,9 @@ src="/__component-frame/">`。那条地址是 theme-component-page 自己注册�
   theme-redoc 相反（那张表是运行期注入的，只存在于框内那份文档），与 theme-stoplight 同处境。所以
   本层在 `configureWebpack` 里把它摘成独立产物（与 theme-stoplight 共用的一份构建期工具
   `@show-docs/docusaurus-theme-component-page/lib/isolate-renderer-css.ts`），只由框内那份文档挂一条
-  `<link>`。厂商那份规则出厂就带 `.scalar-app` 前缀，实测对上站点没有改写 —— 前缀管的是
-  「打不到站点」，管不了「每页都下载」，摘出来才是后者那一格。实测口径（站点那一份 112,608 字节、
-  独立那一份 277,962 字节）记在 `packages/theme-scalar/docs/internals.md` 的「样式」一节。
+  `<link>`。厂商那份规则出厂就带 `.scalar-app` 作用域，实测对上站点没有改写 —— 作用域管的是
+  「打不到站点」，管不了「每页都下载」，摘出来才是后者那一格。实测口径（站点那一份 113,116 字节、
+  独立那一份 286,138 字节，1.86.0）记在 `packages/theme-scalar/docs/internals.md` 的「样式」一节。
 - **点进接口后的地址也能分享**：能发给别人的是**这一页自己的**地址
   —— `/theme-scalar/docs/scalar-demo#tag/orders/POST/orders`。注意 `#` 后面**没有前导斜杠**，那是 Scalar 自己的
   路由写法；与 redoc 的 `#/orders/createorder`、stoplight 的 `#/operations/createOrder` 都不一样，

@@ -51,7 +51,7 @@ Scalar 那份组件在自己渲染时会往 `<body>` 上写类名（亮暗那两
 | 本层放的东西    | 一个 `<iframe class="component-frame" title="页面标题">`（机制层的通用套壳） | `ScalarUI` 挂的那一格，根是 Scalar 自己的 `.scalar-app.scalar-api-reference`   |
 | 那一格渲染什么  | 只有框，没有正文外壳                                                         | 按 `init` 消息里的登记名（`scalar`）选出来的 `@theme/ScalarView`               |
 | Scalar 的运行时 | 不加载，一行都没有（`.scalar-app` 0 个）                                     | 全在这里（实测那一份文档里 `.scalar-app` 3 格，布局根只有 1 格）               |
-| 样式表          | 全站那一份 css（**不含 Scalar 那份**）                                       | 全站那一份 + 一条 `<link>` 指向 Scalar 那份（单独一个产物，实测 277,962 字节） |
+| 样式表          | 全站那一份 css（**不含 Scalar 那份**）                                       | 全站那一份 + 一条 `<link>` 指向 Scalar 那份（单独一个产物，实测 286,138 字节） |
 | 亮暗模式        | 站点的 `<html data-theme>`，开关在这                                         | 自己 `<body>` 上的 `dark-mode` / `light-mode`，值由外层送来                    |
 | 要渲染哪份文档  | 不决定：那一页的 frontmatter 整份送进框内                                    | 由 `components/scalar-spec.ts` 从 frontmatter 里挑                             |
 
@@ -81,25 +81,29 @@ Scalar 那一格也就不会挂载。
 这一节的结论分两段，前一段是本层与 `theme-redoc` 的分野，后一段是那份样式表怎么做到
 「不进全站那一份、只在框内挂」。
 
-**第一段：Scalar 出厂自带作用域前缀，改不到站点的任何一处。**它那份 Tailwind 编译产物里 1330 条规则
-的选择器都带 `.scalar-app:not(#\#):not(#\#):not(#\#):not(#\#)` 前缀（`important: '.scalar-app'`
-那格配置），剩下 1116 条不带前缀的，认的全是它自己的类名（`[data-v-…]` 那种 Vue 作用域类、
-`.scalar-code-block …`、`.dark-mode` / `.light-mode`）或只是注册自定义属性（`--tw-*`、`--scalar-*`）。
-`.scalar-app` 那一格在框内那份文档里（实测 3 格），外层 0 格 —— 于是那些规则在站点页面上没有可命中
-的元素。
+**第一段：Scalar 出厂自带作用域，改不到站点的任何一处。** 1.86.0 那份 Tailwind 编译产物
+（`dist/style.css`，355,731 字节；minify 后 286,138）共 2,572 条规则：1,439 条选择器里带
+`.scalar-app`（多数直接以它开头，或包在 `:where(...)` / `:is(...)` 里），余下 1,133 条认的是它自己的
+类名（`[data-v-…]` 那种 Vue 作用域类、`.scalar-code-block …`、`.dark-mode` / `.light-mode`）
+或只是注册自定义属性（`--tw-*`、`--scalar-*`）。`.scalar-app` 那一格在框内那份文档里（实测
+3 格），外层 0 格 —— 于是指着它的规则在站点页面上没有可命中的元素。1.84 那版是用四段
+`:not(#\#)` 做前缀（实测 1,330 条带、1,116 条不带），1.86.0 换成了上面这套，下面那条覆盖的
+权重说明也随之一并更新。
 
-这一句不是推理，是**对照量出来的**：把那一行 import 注掉重新构建，与注回来之后，在 `/`、
+这一段在 1.84 时是**对照量出来的**：把那一行 import 注掉重新构建，与注回来之后，在 `/`、
 `/theme-redoc/docs/redoc-demo`、`/theme-markmap/docs/markmap-demo` 三份页面上取同一批
 31 个站点选择器 × 16 条 computed 属性比 —— **只有 `--tw-shadow` 这一处不一样**（引上那份表之后
 `<html>` 上是 `0 0 transparent`，去掉是空串），其余一字不差。那一处是 Tailwind 4 在 `@supports` 里给
-`*, :before, :after` 注册的自定义属性默认值，没有哪条站点规则读 `--tw-*`。
+`*, :before, :after` 注册的自定义属性默认值，没有哪条站点规则读 `--tw-*`。1.86.0 没有重跑这份
+对照；现行防线是下面第二段（站点页根本不下这份表）与 e2e 的「外层文档里没有 Scalar 的痕迹」
+「站点自己的那几处样式不被 Scalar 改写」。
 
-**第二段：前缀让样式打不到站点，但拦不住它被每页下载。**这条 import 是静态的，webpack 会把它并进
-全站那一份 `assets/css/styles.<hash>.css`，于是每一页都带着它、每页净多 359 KB（同一份产物的两次
-构建对照：去掉那一行 82,841 字节，引上 441,957 字节）。这一份由 `src/index.mts` 在构建期摘成独立
-产物，与 `theme-stoplight` 用同一份实现
+**第二段：作用域让样式打不到站点，但拦不住它被每页下载。**这条 import 是静态的，webpack 会把它并进
+全站那一份 `assets/css/styles.<hash>.css`，于是每一页都带着它。这一份由 `src/index.mts` 在构建期
+摘成独立产物，与 `theme-stoplight` 用同一份实现
 （`@show-docs/docusaurus-theme-component-page/lib/isolate-renderer-css.ts`，两处踩过的坑记在
-`theme-stoplight` 的维护者文档「样式」一节），只由框内那份文档挂一条 `<link>`。
+`theme-stoplight` 的维护者文档「样式」一节），只由框内那份文档挂一条 `<link>`；摘掉之后全站那份
+是 113,116 字节，框内多加的是 286,138 字节那一份（1.86.0 实测）。
 
 于是本层要交两格：哪一份文件、拿哪个假路径去试官方那条 `.css` 规则。**文件那一条认的是解析后的真实
 路径**：`@scalar/api-reference/style.css` 是 `exports` 里的一条映射，落在 `dist/style.css` —— 认包根
@@ -109,27 +113,25 @@ Scalar 那一格也就不会挂载。
 
 | 产物                                 | 字节    | 内容                                                                     |
 | ------------------------------------ | ------- | ------------------------------------------------------------------------ |
-| `build/assets/css/styles.<hash>.css` | 113,707 | 站点那一份：`.scalar-app` 只剩 1 处，是本包 `scalar-ui.css` 自己写的那条 |
-| `build/assets/css/style.<hash>.css`  | 277,962 | Scalar 那一份：只在框内那份文档里被 `<link>`                             |
+| `build/assets/css/styles.<hash>.css` | 113,116 | 站点那一份：`.scalar-app` 只剩 1 处，是本包 `scalar-ui.css` 自己写的那条 |
+| `build/assets/css/style.<hash>.css`  | 286,138 | Scalar 那一份：只在框内那份文档里被 `<link>`                             |
 
-站点那一份里 `.scalar-app` 只剩 1 处：摘掉的那条厂商规则本身带两个选择器
-（`.generate-sdk-button` 与 `.selected-client-action`），每个都写一遍 `.scalar-app.scalar-api-reference`
-（1.76.0 起那颗由厂商自己收，见「收掉的几处」一节）。
+站点那一份里 `.scalar-app` 只剩 1 处，就是 `scalar-ui.css` 里收署名用的那条覆盖规则；厂商那份
+已被整份摘走（1.86.0 实测）。
 
-因为规则带着 `:not(#\#)` 那四段 ID 级权重，**本层想覆盖它就得写 `!important`**。实测：不带
-`!important` 的同一条规则注进页面也不生效（`scalar-ui.css` 里那条署名那一格量过一次 ——
-不带时收不掉，加上才归零）。
-前缀用 `.scalar-app.scalar-api-reference` 这两格类名而不是裸的 `.scalar-app`：框内那份文档里
+1.86.0 的厂商规则不再带 `:not(#\#)` 那四段 ID 级权重（Tailwind 4 换成了 `@layer` 与
+`:where(.scalar-app)` 这类写法），本层那条覆盖因此不再需要 `!important`。实测：去掉之后 e2e
+仍绿；把整条规则注掉，「powered by Scalar」那一格立刻可见 —— 规则本身有负载，`!important` 没有。
+前缀仍用 `.scalar-app.scalar-api-reference` 这两格类名而不是裸的 `.scalar-app`：框内那份文档里
 `.scalar-app` 有 3 格，只带 `scalar-api-reference` 的那一颗是布局根（实测 1 格，`aside`、左栏链接
 与正文都在它下面），另外两格是厂商给自己那几格弹层与提示造的（实测其中一格带 `scalar-tooltip`）。
 
-**字体不走第三方**：`withDefaultFonts` 厂商默认 `true`，`getThemeStyles(theme, { fonts })` 会把
-14 条 `@font-face` 拼进框内那份文档的样式里，`src` 全指向 `https://fonts.scalar.com/`；实测打开
-`/theme-scalar/docs/scalar-demo` 会真的去取 `inter-latin.woff2` 与 `mono-latin.woff2`。本层把它
-关掉（`withDefaultFonts: false`）：那 14 条规则与对应请求一起消失，`--scalar-font` /
-`--scalar-font-code` 那两条 fallback 链还在（`ui-sans-serif, system-ui, …` 与 `ui-monospace, …`），
-字体回落到系统那套。e2e 同时量 CSSOM 里还有没有 `fonts.scalar.com` 的规则与框内那份文档的
-resource 条目，两条都为零才算没取。
+**字体不走第三方**：1.85 起厂商改用系统字体栈，`getThemeStyles` 的 `fonts` 选项随之废弃
+（传 `withDefaultFonts` 也不再生效），主题样式里不再有 `fonts.scalar.com` 的 `@font-face`；
+`--scalar-font` / `--scalar-font-code` 仍是 `ui-sans-serif, system-ui, …` 与 `ui-monospace, …`
+那两条 fallback 链。本层旧版靠 `withDefaultFonts: false` 关掉字体，那一格已删除。e2e 仍量
+CSSOM 里有没有 `fonts.scalar.com` 的规则与框内那份文档的 resource 条目，两条都为零才算没取 ——
+现在钉的是厂商默认值，哪天字体再被加回来，这里会先红。
 
 判据两句，都在 `test/e2e/features/scalar.feature` 第一条用例里：「外层文档里没有 Scalar 的
 痕迹」（`.scalar-app` 0 个、Scalar 渲染出来的文字也不在外层）与「站点自己的
@@ -242,11 +244,14 @@ Scalar 的界面文案（左栏「简介」、搜索那一行、代码示例上�
 实测（`pnpm build` 之后用 Playwright 在本地静态服务上量整页的传输字节 —— 外层与框内两份文档合起来算，
 响应头的 `content-length` 累加，视口 1440×720）：
 
-- 文档页起来之后先落 **693 KB**（13 份文件，里面没有 Scalar）
-- 框里那句「正在装载 Scalar…」之后按需再下 **4,152 KB**（4 份：`assets/js/5265.*.js` 3,853 KB
-  加那条指向 Scalar 样式表的 `<link>` 271 KB，再加两块小 chunk）
-- 单独打开 `/__component-frame/`（没有外层，于是收不到 `init`，一直停在占位那一格）只要 **588 KB**，
-  **一份渲染器都不下载**
+- 文档页起来之后先落 **1,241,860 字节**（37 个响应，里面没有 Scalar；按住 Scalar 的 chunk 与
+  样式表再量，浏览器会顺带预取相邻路由的 chunk）
+- 框里那句「正在装载 Scalar…」之后按需再下 **4,431,070 字节**（`assets/js/1170.*.js` 4,141,427
+  加那条指向 Scalar 样式表的 `<link>` 286,138，再加小 chunk）
+- 单独打开 `/__component-frame/`（没有外层，于是收不到 `init`，一直停在占位那一格）只要
+  **621,993 字节**（6 个响应），**一份渲染器都不下载**
+
+以上三行是 1.86.0 的实测。
 
 `scalar-ui.css` 与厂商那份 `style.css` 也跟着走进按需那一路 —— 前者随 `scalar-ui.tsx`，后者是它的
 构建期摘成独立产物（见「样式」一节），不压在这一页的首屏上，也不进全站那一份。
@@ -457,9 +462,9 @@ Scalar 的正文区按需挂载：视口之下还没滚到的那几节不在 DOM
 - 写了键却没给文档地址（`scalar-no-spec` 那一页）：命中还是命中、框照挂，框里摆的是本层那句
   「这一页没给 Scalar 要渲染的文档」，Scalar 那一格不挂载（`.scalar-app` 0 个，那句
   `could not be loaded` 也不出现）。
-- 产物体积：Scalar（连 Vue）落在懒加载 chunk 里（实测那块 `assets/js/5265.*.js`，3.8 MB 上下），
-  主页那份 html 不引它；样式表那份也在构建期摘成独立产物（277,962 字节），只在框内那份文档里被
-  `<link>`，见「样式」。
+- 产物体积：Scalar（连 Vue）落在懒加载 chunk 里（1.86.0 实测 `assets/js/1170.*.js`，4,141,427
+  字节），主页那份 html 不引它；样式表那份也在构建期摘成独立产物（286,138 字节），只在框内那份
+  文档里被 `<link>`，见「样式」。
 
 ## AsyncAPI 3：换一把 spec 键，同一份渲染路径
 
@@ -493,6 +498,6 @@ Scalar 的正文区按需挂载：视口之下还没滚到的那几节不在 DOM
 没实测到的：GraphQL 那一种入口；Scalar 的 `hideModels` 那一类配置项没有逐条验，
 本层只用了 `agent`、`darkMode`、`documentDownloadType`、`forceDarkModeState`、`hideClientButton`、
 `hideDarkModeToggle`、`hideTestRequestButton`、`localization`、`mcp`、`onSidebarClick`、
-`showDeveloperTools`、`showOperationId`、`telemetry`、`url`、`withDefaultFonts` 这十五格。其中每一条
+`showDeveloperTools`、`showOperationId`、`telemetry`、`url` 这十四格。其中每一条
 都对着 `@scalar/types` 那份 `api-reference-configuration` 的 schema 与装好的
 `@scalar/api-reference` 里读它的那一处核过，不是照着别的版本的文档抄的。
