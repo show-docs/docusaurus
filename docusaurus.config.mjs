@@ -335,8 +335,11 @@ const config = {
   // 换成 lightningcss：它认嵌套（不摊平时原样留着 `&`，浏览器认就直接跑），
   // 三条告警一起消失，`select` 那条规则回来。代价是产物大 9.7%（详见 issue #15 的实测表）。
   // 这一格显式留着是为了说明用途；其余 `future.faster` 键由下面 `v4.fasterByDefault` 一次填
-  // true，不在 `future.faster` 下逐键重复。`gitEagerVcs` 也不抄在这里：VCS 那一格
-  // （`experimental_vcs`）本仓没开，它只在那一格写成布尔时参与选预设。
+  // true，不在 `future.faster` 下逐键重复。`gitEagerVcs` 也不抄在这里：`future` 对象一旦出现，
+  // 官方 schema 会把没写的 `experimental_vcs` 默认成 `true`，再和 `gitEagerVcs: true` 组合成
+  // `default-v2`（eager VCS）—— 构建日志里那条「VCS init」就是它。本站不展示 last update，
+  // 但实测它不在关键路径上（约 3.25s，与 Load site 并行），所以保留默认，不为此再加配置；
+  // 要彻底关掉得显式写 `experimental_vcs: false`，而不是删掉这一格。
   //
   // theme-viewer 也靠这一格：`viewerjs` 那份样式表同样是原生嵌套，本包已删掉自己那句
   // `postcss-nesting`，宿主没开 lightningcss 时它在 `loadContent()` 里直接报错。

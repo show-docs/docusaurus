@@ -522,6 +522,10 @@ build/theme-markmap/docs/markmap-demo/index.html  整页没有任何包裹标记
 | **两个 bundler 各挂各的格，而不是把两支统一到 `beforeResolve`**                                   | 判据（`resolveTarget`）本来就是一支的，换管道不改变任何落点；把 webpack 那一支也搬过去，删掉的是唯一会把「tap 的格不存在」喊出来的 `apply()` 自检，而这一类 bug 的症状正是全程零提示 + 一条真实的 `Module not found`。已在一侧生产路径上验证过的形状，不换成另一侧从没验证过的形状                                                                                                                                                                   |
 | **bundler 分支判据读 `utils.currentBundler.name`，不读 `siteConfig.future.faster.rspackBundler`** | 前者是官方 `@docusaurus/bundler` 算完 `fasterByDefault` 展开之后的结论，后者是自己另判一套：开关的展开口径一变就跟官方脱节（本仓 `plugin-lazy-compilation` 同一条口径）                                                                                                                                                                                                                                                                              |
 
+测试注入点只有 `options.logger` / `options.plugins` 两个（用途写在 `src/index.mts`）。它们不是对外配置，
+保留是为了让解析语义能在不启动完整 Docusaurus 的情况下验证。`PluginDiscovery` 不算测试出口：
+`tools/scripts/verify-chain.mts` 在生产验证链路里真的用它。
+
 ## 不能碰的做法（留作对照）
 
 试过、看着可行但**不成立**的做法。留下这张表是为了不重复踩坑（源码注释不复述）。
@@ -601,6 +605,10 @@ build/theme-markmap/docs/markmap-demo/index.html  整页没有任何包裹标记
     `@theme-init/X`（最初那一份）—— `@theme-prev/X` 留给真有两层以上覆盖的组件
     （`ChainDemo` 那种）。多一层链没换来任何东西，只多一次按导入者算落点；
     反过来，有多个提供者却用 `@theme-init` 会跳过下面那几层。
+11. **主题插件的工厂必须可重复执行。** 层栈推导会在官方生命周期之外，用一份**独立 context**
+    再实例化一次插件，只读 `getThemePath()`。工厂要么无副作用，要么副作用只落在传入的
+    `context` 上；写盘 / 注册全局状态放 `loadContent()` / `allContentLoaded()`。这是
+    discovery 能安全复用官方插件清单的前提，不是可选优化。
 
 ### 新增一层之前先问
 

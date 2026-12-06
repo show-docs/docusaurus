@@ -57,6 +57,7 @@ interface NormalizedPluginConfig {
 type LoadPluginConfigsFn = (
   context: unknown,
 ) => Promise<NormalizedPluginConfig[]>;
+
 /** 官方 `loadContext({siteDir, config})`；`./registered-plugins.mts` 那条也要问它。 */
 export type LoadContextFn = (params: {
   siteDir: string;
@@ -79,12 +80,17 @@ export async function importCoreModule<T>(
   name: string,
 ): Promise<T | undefined> {
   const entry = resolveCoreModule(siteDir, relative);
+
   // core 定位不到（结构变了 / 依赖被裁剪）时降级，用例走的是没有 node_modules 的站点
-  if (!entry) return undefined;
+  if (!entry) {
+    return undefined;
+  }
+
   try {
     const mod = (await import(pathToFileURL(entry).href)) as CoreModule;
     // default 缺失时用空对象走同一条取值，得到 undefined = 降级。
     const defaultExport = mod.default ?? ({} as Record<string, unknown>);
+
     return (mod[name] ?? defaultExport[name]) as T | undefined;
   } catch {
     // 文件在，但 `import()` 自己抛（入口语法错 / 依赖链断）→ 降级成「层栈不可用」，
@@ -106,7 +112,9 @@ export class PluginDiscovery {
   // 显式字段而非构造器参数属性：`erasableSyntaxOnly` 下参数属性会生成赋值代码，
   // 不是「只擦类型」的语法（TS1294）。
   private readonly siteDir: string;
+
   private readonly logger: LoggerLike;
+
   private readonly siteConfigPath: string | undefined;
 
   /**
@@ -135,6 +143,7 @@ export class PluginDiscovery {
       this.logger,
       this.siteConfigPath,
     );
+
     return this.pending;
   }
 }
@@ -160,6 +169,7 @@ function checkDocusaurusVersion(siteDir: string, logger: LoggerLike): void {
   const [major, minor, patch] = version
     .split('.')
     .map((n) => Number.parseInt(n, 10));
+
   // 解析不出 major/minor/patch（缺字段 / 非数字）时当作「不知道」，不制造噪音
   if (
     major === undefined ||
@@ -168,8 +178,10 @@ function checkDocusaurusVersion(siteDir: string, logger: LoggerLike): void {
     !Number.isFinite(major) ||
     !Number.isFinite(minor) ||
     !Number.isFinite(patch)
-  )
+  ) {
     return;
+  }
+
   // 三档都由用例覆盖：大版本过低（`2.x`）、同 major 但 minor 过低（`3.0`）、
   // 同 minor 但 patch 过低（`3.9.1`）。
   if (
@@ -202,11 +214,13 @@ async function derivePlugins(
       'loadPluginConfigs',
     ),
   ]);
+
   if (!loadContext || !loadPluginConfigs) {
     logger.warn?.(
       '[plugin-prev-layer-resolver] 拿不到 Docusaurus 的 loadContext / loadPluginConfigs，层栈不可用，' +
         '@theme-prev/* 将全部交回官方解析（表现为真实的 Module not found）。',
     );
+
     return null;
   }
 
@@ -219,12 +233,14 @@ async function derivePlugins(
     // `path.resolve(siteDir, customConfigFilePath)`，绝对路径原样通过。
     const context = await loadContext({ siteDir, config: siteConfigPath });
     const configs = await loadPluginConfigs(context);
+
     return await instantiateThemePlugins(configs, context, siteDir, logger);
   } catch (error) {
     logger.warn?.(
       '[plugin-prev-layer-resolver] 读取 Docusaurus 插件列表失败，层栈不可用。',
       error,
     );
+
     return null;
   }
 }
@@ -305,7 +321,11 @@ function validatePluginOptions(
     id: (declared as { id?: unknown }).id ?? 'default',
   };
   const candidate = findOptionValidationFunction(config);
-  if (typeof candidate !== 'function') return fallback;
+
+  if (typeof candidate !== 'function') {
+    return fallback;
+  }
+
   try {
     return (
       candidate as (arg: {
@@ -333,12 +353,16 @@ function validatePluginOptions(
 */
 function findOptionValidationFunction(config: NormalizedPluginConfig): unknown {
   const { pluginModule } = config;
+
   if (pluginModule) {
     const { module } = pluginModule;
+
     return module?.default?.validateOptions ?? module?.validateOptions;
   }
+
   const plugin = config.plugin as
     { validateOptions?: unknown } | null | undefined;
+
   return plugin?.validateOptions;
 }
 
@@ -367,6 +391,7 @@ function resolveNormalizePluginOptions(siteDir: string): NormalizeOptions {
   const candidate = resolveFromCore<{
     normalizePluginOptions?: NormalizeOptions;
   }>(siteDir, '@docusaurus/utils-validation');
+
   // 「core 能定位、但它那份 utils-validation 取不到」（依赖被裁剪 / 加载即抛）→ 退直通。
   return typeof candidate?.normalizePluginOptions === 'function'
     ? candidate.normalizePluginOptions
@@ -380,12 +405,16 @@ function resolveNormalizePluginOptions(siteDir: string): NormalizeOptions {
 */
 function findThemeValidationFunction(config: NormalizedPluginConfig): unknown {
   const { pluginModule } = config;
+
   if (pluginModule) {
     const { module } = pluginModule;
+
     return module?.default?.validateThemeConfig ?? module?.validateThemeConfig;
   }
+
   const plugin = config.plugin as
     { validateThemeConfig?: unknown } | null | undefined;
+
   return plugin?.validateThemeConfig;
 }
 
@@ -410,6 +439,7 @@ function resolveNormalizeThemeConfig(
   const candidate = resolveFromCore<{
     normalizeThemeConfig?: NormalizeThemeConfig;
   }>(siteDir, '@docusaurus/utils-validation');
+
   return typeof candidate?.normalizeThemeConfig === 'function'
     ? candidate.normalizeThemeConfig
     : null;
@@ -423,6 +453,7 @@ function readDeclaredThemeConfig(
     context as { siteConfig?: { themeConfig?: unknown } } | null | undefined
   )?.siteConfig;
   const themeConfig = siteConfig?.themeConfig;
+
   return themeConfig && typeof themeConfig === 'object'
     ? (themeConfig as Record<string, unknown>)
     : undefined;
@@ -440,6 +471,7 @@ function withMergedThemeConfig(
   const siteConfig = (
     context as { siteConfig?: Record<string, unknown> } | null | undefined
   )?.siteConfig;
+
   return { ...(context as object), siteConfig: { ...siteConfig, themeConfig } };
 }
 
@@ -462,8 +494,11 @@ function mergeValidatedThemeConfig(
   normalizeThemeConfig: NormalizeThemeConfig | null,
 ): { context: unknown; themeConfig: Record<string, unknown> | undefined } {
   const validator = findThemeValidationFunction(config);
-  if (!normalizeThemeConfig || typeof validator !== 'function')
+
+  if (!normalizeThemeConfig || typeof validator !== 'function') {
     return { context, themeConfig };
+  }
+
   try {
     const validated = (
       validator as (arg: {
@@ -472,6 +507,7 @@ function mergeValidatedThemeConfig(
       }) => Record<string, unknown>
     )({ validate: normalizeThemeConfig, themeConfig });
     const merged = { ...themeConfig, ...validated };
+
     return {
       context: withMergedThemeConfig(context, merged),
       themeConfig: merged,
@@ -484,6 +520,10 @@ function mergeValidatedThemeConfig(
 /**
 实例化插件并只保留带 `getThemePath` 的（= 官方意义上的「主题」）。顺序即
 `loadPluginConfigs` 的输出顺序，与 `loadThemeAliases` 入参完全一致。
+
+前提：**主题插件的工厂必须可重复执行**。本函数用的是 discovery 自己那份 context，官方随后还会
+跑自己的那一遍；工厂要么无副作用，要么副作用只落在传入的 `context` 上。写盘 / 注册全局状态
+这类事应放在 `loadContent()` / `allContentLoaded()`，不要放在工厂期。
 
 与官方 `initializePlugin` 余下的刻意差异（都不影响 `getThemePath()` 的取值）：不检查
 实例有无 `name`（官方缺 name 会抛错，这里静默跳过、层名退化为目录名，真正的构建会在
@@ -502,11 +542,19 @@ async function instantiateThemePlugins(
   const normalizeThemeConfig = resolveNormalizeThemeConfig(siteDir);
   // 官方同序：先校验 options，再并入本插件的 themeConfig，最后才调构造函数。
   let themeConfig = readDeclaredThemeConfig(context);
+
   for (const config of configs) {
     const factory = config.plugin;
-    if (typeof factory !== 'function') continue;
+
+    if (typeof factory !== 'function') {
+      continue;
+    }
+
     // 跳过本插件自己：重复实例化等于重复推导（会递归）
-    if (isSelfPlugin(config.entryPath)) continue;
+    if (isSelfPlugin(config.entryPath)) {
+      continue;
+    }
+
     try {
       // 与官方 `initializePlugin` 同序：先校验 options，再并入本插件的 themeConfig，
       // 最后才交给构造函数（顺序反了的话构造函数看到的就是官方不给它的那份 themeConfig）。
@@ -521,12 +569,16 @@ async function instantiateThemePlugins(
       const instance = (await (
         factory as (ctx: unknown, options: unknown) => unknown
       )(merged.context, options)) as DocusaurusPluginLike | null;
+
       // 官方允许插件返回 null 自行禁用；只有声明了 getThemePath 的才算主题层
       if (instance && typeof instance === 'object') {
         const filled = withOfficialFields(instance, options, config.entryPath);
         // 官方意义上的「主题」= 声明了 getThemePath；返回对象却没有它的不进层栈
         const themePath = filled.getThemePath;
-        if (typeof themePath === 'function') plugins.push(filled);
+
+        if (typeof themePath === 'function') {
+          plugins.push(filled);
+        }
       }
     } catch (error) {
       // 多数插件（content-docs / content-pages 等）需要完整 context 才能构造，只有 siteDir
@@ -543,6 +595,7 @@ async function instantiateThemePlugins(
       });
     }
   }
+
   // N 条失败聚合成一条：名单与原因全内联，行数从 N 降到 1。
   if (constructionFailures.length > 0) {
     const list = constructionFailures
@@ -552,5 +605,6 @@ async function instantiateThemePlugins(
       `[plugin-prev-layer-resolver] ${constructionFailures.length} 个插件构造失败，可能有主题（若有则层栈少了对应层，依赖它的 @theme-prev/* 会静默交回官方解析）：\n${list}`,
     );
   }
+
   return plugins;
 }

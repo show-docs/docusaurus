@@ -14,16 +14,20 @@ type WebpackResult = Exclude<
   void
 >;
 
-// 「装了哪些主题插件、它们的实例长什么样」这一次推导在包外也有用处（集成测试按真站点骨架
-// 把插件实例取出来）。所以随包公开，而不是只留内部（实例仍随插件回收，进程级状态一条都不持
-// —— 理由见 `./plugins.mts` 里那个类的文档）。
+// 「装了哪些主题插件、它们的实例长什么样」这一次推导在包外也有用处：`tools/scripts/verify-chain.mts`
+// 与集成测试都按真站点骨架把插件实例取出来。所以随包公开，而不是只留内部（实例仍随插件回收，
+// 进程级状态一条都不持 —— 理由见 `./plugins.mts` 里那个类的文档）。
 export { PluginDiscovery } from './plugins.mts';
+
 export type { DocusaurusPluginLike, LoggerLike } from './types.mts';
 
 export interface PrevLayerResolverOptions {
-  /** 注入 logger（测试用） */
+  /** 注入 logger（集成测试用；生产路径默认 `console`） */
   logger?: LoggerLike;
-  /** 直接给 plugins 列表（测试用）；生产路径由官方 `loadContext` + `loadPluginConfigs` 取回 */
+  /**
+   * 直接给 plugins 列表（集成测试注入用）；生产路径由官方 `loadContext` +
+   * `loadPluginConfigs` 取回。它不是对外配置，不要把站点配置写到这里。
+   */
   plugins?: Parameters<typeof layersFromPlugins>[0]['plugins'];
 }
 
@@ -79,7 +83,7 @@ export default async function prevLayerResolverPlugin(
       const watch = watchRule ? { module: { rules: [watchRule] } } : {};
 
       // 当前是哪一个 bundler，读 `configureWebpack` 第三份参数里官方算好的那一格
-      //（`utils.currentBundler.name`，来自 `@docusaurus/bundler` 的 `getCurrentBundler()`），
+      // （`utils.currentBundler.name`，来自 `@docusaurus/bundler` 的 `getCurrentBundler()`），
       // 本包不另判一套。
       //
       // 名字在这里只能是两种：官方若加第三种（或改名），**不许**顺手按 webpack 那套接线 ——
@@ -90,18 +94,21 @@ export default async function prevLayerResolverPlugin(
       // rspack 不消费 `resolve.plugins`（塞进去的那把 resolver 的 `apply()` 一次都不会被调用），
       // 所以这一支改挂模块工厂的解析前那一格，判据仍是同一个 `resolveTarget`。
       const bundlerName: string = utils.currentBundler.name;
+
       if (bundlerName === 'rspack') {
         return asWebpackResult({
           ...watch,
           plugins: [new PrevLayerResolveTapPlugin(resolverPlugin)],
         });
       }
+
       if (bundlerName !== 'webpack') {
         logger.warn?.(
           `[plugin-prev-layer-resolver] 未知 bundler \`${bundlerName}\`：本包只验证过 webpack / rspack 两种接线，` +
             '`@theme-prev/*` 已整体禁用（保持官方解析，表现为真实的 Module not found）。' +
             '这通常意味着 Docusaurus 换了 bundler 或改了那一格的名字，请升级 plugin-prev-layer-resolver。',
         );
+
         return undefined;
       }
 
