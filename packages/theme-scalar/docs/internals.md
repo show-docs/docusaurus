@@ -51,7 +51,7 @@ Scalar 那份组件在自己渲染时会往 `<body>` 上写类名（亮暗那两
 | 本层放的东西    | 一个 `<iframe class="component-frame" title="页面标题">`（机制层的通用套壳） | `ScalarUI` 挂的那一格，根是 Scalar 自己的 `.scalar-app.scalar-api-reference`   |
 | 那一格渲染什么  | 只有框，没有正文外壳                                                         | 按 `init` 消息里的登记名（`scalar`）选出来的 `@theme/ScalarView`               |
 | Scalar 的运行时 | 不加载，一行都没有（`.scalar-app` 0 个）                                     | 全在这里（实测那一份文档里 `.scalar-app` 3 格，布局根只有 1 格）               |
-| 样式表          | 全站那一份 css（**不含 Scalar 那份**）                                       | 全站那一份 + 一条 `<link>` 指向 Scalar 那份（单独一个产物，实测 286,138 字节） |
+| 样式表          | 全站那一份 css（**不含 Scalar 那份**）                                       | 全站那一份 + 一条 `<link>` 指向 Scalar 那份（单独一个产物，实测 290,697 字节） |
 | 亮暗模式        | 站点的 `<html data-theme>`，开关在这                                         | 自己 `<body>` 上的 `dark-mode` / `light-mode`，值由外层送来                    |
 | 要渲染哪份文档  | 不决定：那一页的 frontmatter 整份送进框内                                    | 由 `components/scalar-spec.ts` 从 frontmatter 里挑                             |
 
@@ -82,7 +82,7 @@ Scalar 那一格也就不会挂载。
 「不进全站那一份、只在框内挂」。
 
 **第一段：Scalar 出厂自带作用域，改不到站点的任何一处。** 1.86.0 那份 Tailwind 编译产物
-（`dist/style.css`，355,731 字节；minify 后 286,138）共 2,572 条规则：1,439 条选择器里带
+（`dist/style.css`，361,908 字节；minify 后 290,697）共 2,572 条规则：1,439 条选择器里带
 `.scalar-app`（多数直接以它开头，或包在 `:where(...)` / `:is(...)` 里），余下 1,133 条认的是它自己的
 类名（`[data-v-…]` 那种 Vue 作用域类、`.scalar-code-block …`、`.dark-mode` / `.light-mode`）
 或只是注册自定义属性（`--tw-*`、`--scalar-*`）。`.scalar-app` 那一格在框内那份文档里（实测
@@ -103,7 +103,7 @@ Scalar 那一格也就不会挂载。
 摘成独立产物，与 `theme-stoplight` 用同一份实现
 （`@show-docs/docusaurus-theme-component-page/lib/isolate-renderer-css.ts`，两处踩过的坑记在
 `theme-stoplight` 的维护者文档「样式」一节），只由框内那份文档挂一条 `<link>`；摘掉之后全站那份
-是 113,116 字节，框内多加的是 286,138 字节那一份（1.86.0 实测）。
+是 113,116 字节，框内多加的是 290,697 字节那一份（1.87.0 实测）。
 
 于是本层要交两格：哪一份文件、拿哪个假路径去试官方那条 `.css` 规则。**文件那一条认的是解析后的真实
 路径**：`@scalar/api-reference/style.css` 是 `exports` 里的一条映射，落在 `dist/style.css` —— 认包根
@@ -114,10 +114,10 @@ Scalar 那一格也就不会挂载。
 | 产物                                 | 字节    | 内容                                                                     |
 | ------------------------------------ | ------- | ------------------------------------------------------------------------ |
 | `build/assets/css/styles.<hash>.css` | 113,116 | 站点那一份：`.scalar-app` 只剩 1 处，是本包 `scalar-ui.css` 自己写的那条 |
-| `build/assets/css/style.<hash>.css`  | 286,138 | Scalar 那一份：只在框内那份文档里被 `<link>`                             |
+| `build/assets/css/style.<hash>.css`  | 290,697 | Scalar 那一份：只在框内那份文档里被 `<link>`                             |
 
 站点那一份里 `.scalar-app` 只剩 1 处，就是 `scalar-ui.css` 里收署名用的那条覆盖规则；厂商那份
-已被整份摘走（1.86.0 实测）。
+已被整份摘走（1.87.0 实测）。
 
 1.86.0 的厂商规则不再带 `:not(#\#)` 那四段 ID 级权重（Tailwind 4 换成了 `@layer` 与
 `:where(.scalar-app)` 这类写法），本层那条覆盖因此不再需要 `!important`。实测：去掉之后 e2e
@@ -246,8 +246,8 @@ Scalar 的界面文案（左栏「简介」、搜索那一行、代码示例上�
 
 - 文档页起来之后先落 **1,241,860 字节**（37 个响应，里面没有 Scalar；按住 Scalar 的 chunk 与
   样式表再量，浏览器会顺带预取相邻路由的 chunk）
-- 框里那句「正在装载 Scalar…」之后按需再下 **4,431,070 字节**（`assets/js/1170.*.js` 4,141,427
-  加那条指向 Scalar 样式表的 `<link>` 286,138，再加小 chunk）
+- 框里那句「正在装载 Scalar…」之后按需再下 **约 4.5 MB**（`assets/js/3357.*.js` 4,211,689
+  加那条指向 Scalar 样式表的 `<link>` 290,697，再加小 chunk）
 - 单独打开 `/__component-frame/`（没有外层，于是收不到 `init`，一直停在占位那一格）只要
   **621,993 字节**（6 个响应），**一份渲染器都不下载**
 
@@ -367,7 +367,7 @@ Scalar 的正文区按需挂载：视口之下还没滚到的那几节不在 DOM
   那一格为真时 `GenerateSdkButton` 返回空注释节点 —— **那颗按钮整个不渲染**，不止是看不见。
   本层那一格 `showDeveloperTools: 'never'` 按死了，所以不需要任何收它的 CSS（`.generate-sdk-button`
   那类规则不许再写回 `scalar-ui.css`），e2e 按数量判 0。
-  跟着的一条依赖约束：本包 `@scalar/api-reference` 的范围定在 `^1.83.0`（下限在 1.76.0 之后）——
+  跟着的一条依赖约束：本包 `@scalar/api-reference` 的范围定在 `^1.87.0`（下限在 1.76.0 之后）——
   装到 1.75.0 的消费者会看到那颗按钮冒出来（那一版厂商还没接 `disabled`）。
   厂商留的另一条路仍然没有走：文档 `info` 里写 `x-scalar-sdk-installation`（`hasRenderableSdks`
   认它）也能让那颗就地消失，但它同时把客户端选择器换成「SDK 安装说明」那张卡，动的是**这份演示
@@ -462,8 +462,8 @@ Scalar 的正文区按需挂载：视口之下还没滚到的那几节不在 DOM
 - 写了键却没给文档地址（`scalar-no-spec` 那一页）：命中还是命中、框照挂，框里摆的是本层那句
   「这一页没给 Scalar 要渲染的文档」，Scalar 那一格不挂载（`.scalar-app` 0 个，那句
   `could not be loaded` 也不出现）。
-- 产物体积：Scalar（连 Vue）落在懒加载 chunk 里（1.86.0 实测 `assets/js/1170.*.js`，4,141,427
-  字节），主页那份 html 不引它；样式表那份也在构建期摘成独立产物（286,138 字节），只在框内那份
+- 产物体积：Scalar（连 Vue）落在懒加载 chunk 里（1.87.0 实测 `assets/js/3357.*.js`，4,211,689
+  字节），主页那份 html 不引它；样式表那份也在构建期摘成独立产物（290,697 字节），只在框内那份
   文档里被 `<link>`，见「样式」。
 
 ## AsyncAPI 3：换一把 spec 键，同一份渲染路径

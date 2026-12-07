@@ -386,7 +386,7 @@ iframe-protocol 的「四个方向各走一条路」一节。**那条框内路�
 ## AsyncAPI 3：换一把 spec 键，同一份渲染路径
 
 `aas3:` 与 `oas3:` 是同一组 spec 键（`oas3:` 摆 OpenAPI、`aas3:` 摆 AsyncAPI 3），本层拿到的都
-只是一个地址，判据在厂商那边：Redoc 3 认文档里 `asyncapi:` 那一格（`redoc@3.2.0` 的 bundle 里有
+只是一个地址，判据在厂商那边：Redoc 3 认文档里 `asyncapi:` 那一格（`redoc@3.3.0` 的 bundle 里有
 `asyncapi.startsWith('3.')` 这一格，`SpecType` 枚举是 `'openapi' | 'asyncapi' | 'graphql'`）。
 所以本层**一行代码都不用改**：spec 键 → 送进框内的那份 frontmatter → 组件那份 `url` →
 `RedocStandalone` 的 `specUrl`，这一条路与文档类型无关。
