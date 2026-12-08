@@ -1,7 +1,7 @@
 {
   "name": "@show-docs/docusaurus-theme-component-page",
-  "version": "0.2.9",
-  "description": "在站点配置里给一列「frontmatter 键 → React 组件」的清单，命中那条键的页就把整个 DocItem 换成那个组件",
+  "version": "0.2.11",
+  "description": "在站点配置里给一列「frontmatter 键 → React 组件」的清单，命中那条键的页就把整个 DocItem 换成那个组件；组件登记声明 group / triggers 时按触发键自动合成可切换的默认规则",
   "keywords": [],
   "homepage": "https://github.com/show-docs/docusaurus/tree/master/packages/theme-component-page",
   "repository": {

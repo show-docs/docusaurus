@@ -6,13 +6,14 @@ import { useLocation } from '@docusaurus/router';
 import { rules } from '@generated/theme-component-page/registry';
 
 import { ComponentFrame } from '../../components/component-frame.tsx';
+import { ComponentVariants } from '../../components/component-variants.tsx';
 import {
   componentPageProps,
   componentPageWarnings,
   matchComponentPage,
   warnComponentPages,
-  type ComponentPageFacts,
 } from '../../lib/component-page.ts';
+import type { ComponentPageFacts } from '../../lib/component-page.ts';
 
 // 这一页的正文组件：MDX 编译出来的那一份。frontmatter 与 loader 追加的命名导出都挂在它身上。
 type MDXContent = ComponentType<Record<string, unknown>> & {
@@ -67,6 +68,19 @@ export default function DocItemComponentPage(props: Props): ReactNode {
 
     // 表按 `render` 分成两份模块，`page` 那一侧才带 `Component`；走到这一格说明这条命中了。
     if (rule.render === 'iframe') {
+      // 组规则（组件登记里写了同一个 `group`）多一组标签页：每个成员都还是同一个通用框，
+      // 换标签就是换框里的登记名，协议与那条握手循环一个字都不改。
+      if (rule.variants !== undefined) {
+        return (
+          <ComponentVariants
+            frontMatter={facts.frontMatter}
+            props={rule.props}
+            value={value}
+            variants={rule.variants}
+          />
+        );
+      }
+
       return (
         <ComponentFrame
           componentId={rule.component}

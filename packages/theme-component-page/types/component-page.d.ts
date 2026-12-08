@@ -57,6 +57,41 @@ export type ComponentRegistration = {
   层栈走，站点在 `src/theme/X` 放一份就覆写掉实现，不必回配置里改。
   */
   component: string
+  /**
+  这一格参与哪一组**可切换的渲染器**（如多个 API 文档渲染器都写 `'api'`）。
+
+  组名只是这一组的身份，不再是一把 frontmatter 键；页面靠 `triggers` 里那几把键（例如
+  `oas3:` / `aas3:`）自动命中这一组。本层会按触发键合成默认规则：命中后那一页顶上出现一组
+  标签页，成员按 `label` 标名，每个成员自己声明它接哪几把触发键。所以页面只要写 spec 地址
+  就能在装着的几个渲染器之间切换，不必在站点配置里再列一遍，也不必额外写一个开关键。
+  只装了一个成员的组没有标签页，直接渲染那一个。
+
+  这一格由**组件登记方**（通常是渲染器包自己的 `loadContent()`）声明，站点配置通常不用写。
+  组名本身不受 frontmatter 键名限制；真正会成为规则键的是 `triggers` 里那几把。
+  */
+  group?: string
+  /**
+  这一格在那个组的标签页上显示的名字。写了 `group` 就必须写它；没写 `group` 时不许写。
+  */
+  label?: string
+  /**
+  这一组靠哪几把 frontmatter 键自动命中（例如 OpenAPI 文档写 `oas3:`、AsyncAPI 3 写
+  `aas3:`）。写了 `group` 就必须写它，且至少一把；每把键要有一串非空文本才算命中。
+
+  每个成员只声明它自己接得住的键：同一个组里，某把触发键命中的那一页，标签页只列出声明了
+  这把键的成员。组里只有一个成员声明这把键时，那一页直接渲染它，没有标签栏。
+
+  这些键会成为规则键，所以同样不许撞官方 frontmatter 键名与 Docusaurus 注入的那五个导出名。
+  */
+  triggers?: readonly string[]
+}
+
+/** 一组可切换渲染器里的一个成员：登记名 + 标签页上的名字。 */
+export type ComponentPageVariant = {
+  /** 那个成员在 `ComponentRegistration` 里的 `id`。 */
+  id: string
+  /** 标签页上的名字；来自那条登记的 `label`。 */
+  label: string
 }
 
 /** 一条规则：一把键 + 引用哪个组件 + 怎么判命中 + 渲染在哪儿 + 给那个组件的静态入参。 */
@@ -93,6 +128,15 @@ export type ComponentPageRule = ComponentPageRuleDeclaration & {
   match: ComponentPageMatch
   source: ComponentPageSource
   render: ComponentPageRender
+  /**
+  这一格由本层按组件登记里的 `group` **自动合成**，不是手写的声明格。
+
+  有这一格时这条规则是一条「组规则」：命中后由本层渲染一组标签页，`variants` 就是那一组
+  成员（顺序固定，第一条是默认渲染器）。成员来自各条 `group` 相同的组件登记，且都声明了
+  这条规则的触发键（`triggers` 里那一把）；`label` 就是标签页上的名字。某个触发键下只有
+  一个成员时不出现标签页，直接渲染它。声明里写 `variants` 会在配置期红（它没有可手写的语义）。
+  */
+  variants?: readonly ComponentPageVariant[]
 }
 
 /** 命中那把键写下的值：`boolean` 恒为 `true`，`value` 是那串非空文本，`options` / `any` 是写下的那一格。 */

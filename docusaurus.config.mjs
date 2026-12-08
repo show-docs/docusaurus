@@ -215,9 +215,10 @@ const config = {
     // 非 markdown 的文档按整份文字数）在包 README。
     '@show-docs/docusaurus-theme-word-count',
     // 下面三条 API 层各在自己的 `loadContent()` 里交出一份组件与一条规则（`scalar` / `redoc` /
-    // `stoplight`，都写 `true`），渲染哪份文档读各自那两把 spec 键（OpenAPI 写 `oas3:`、
-    // AsyncAPI 3 写 `aas3:`），口径分别在各包自己的 README。同源那份框、握手与框内页面都在
-    // 下面的 component-page 里，**卸载 `@show-docs/docusaurus-theme-iframe` 它们照常可用**。
+    // `stoplight`，都写 `true`），并在组件登记上声明 `group: 'api'` 与触发键（`oas3` / `aas3`；
+    // Stoplight 只接 `oas3`）：页面只写 spec 地址就自动命中那一组标签页，不必写开关键。
+    // 同源那份框、握手与框内页面都在下面的 component-page 里，**卸载
+    // `@show-docs/docusaurus-theme-iframe` 它们照常可用**。
     '@show-docs/docusaurus-theme-scalar',
     '@show-docs/docusaurus-theme-redoc',
     '@show-docs/docusaurus-theme-stoplight',
@@ -232,8 +233,8 @@ const config = {
     //
     // 一列里的顺序就是命中优先级，所以本站把四条「整页交给一个框」的键按 e2e 钉的那个先后
     // 列出来（scalar → redoc → stoplight → iframe）：同一页写中多把键时，排在前面的先判。
-    // 没在这一列里提过的默认规则（markmap / erd / diff）按**键名的固定字符串顺序**接在后面，
-    // 与上面 `plugins` 的声明顺序无关。
+    // 没在这一列里提过的默认规则（markmap / erd / diff，以及按 spec 触发键合成的 `oas3` /
+    // `aas3`）按**键名的固定字符串顺序**接在后面，与上面 `plugins` 的声明顺序无关。
     //
     // 仓库里只有本层提供 `DocItem`，所以落空时交回官方那一份（`@theme-init/DocItem`），
     // 没有要串的链。上面各包交来的那几页也走这一张表，命中后分别由

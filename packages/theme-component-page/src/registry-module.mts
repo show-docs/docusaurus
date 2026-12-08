@@ -47,12 +47,26 @@ function header(file: string): string {
 
 /** 一条规则在生成文件里那几格数据（`props` 走 JSON 写法，其余是字面量）。 */
 function fields(entry: TableEntry): string {
-  return `    key: ${JSON.stringify(entry.key)},
-    match: ${JSON.stringify(entry.match)},
-    source: ${JSON.stringify(entry.source)},
-    render: ${JSON.stringify(entry.render)},
-    component: ${JSON.stringify(entry.id)},
-    props: ${entry.props === undefined ? 'undefined' : JSON.stringify(entry.props)}`;
+  const lines = [
+    `    key: ${JSON.stringify(entry.key)}`,
+    `    match: ${JSON.stringify(entry.match)}`,
+    `    source: ${JSON.stringify(entry.source)}`,
+    `    render: ${JSON.stringify(entry.render)}`,
+    `    component: ${JSON.stringify(entry.id)}`,
+    `    props: ${entry.props === undefined ? 'undefined' : JSON.stringify(entry.props)}`,
+  ];
+
+  // 组规则多这一格：页面那一侧只要 `id` / `label`（标签页按它排），说明符只在框内那份
+  // 文件里用，不进父文档。普通规则不带这一格，生成文本的形状与之前一字不差。
+  if (entry.variants !== undefined) {
+    lines.push(
+      `    variants: ${JSON.stringify(
+        entry.variants.map(({ id, label }) => ({ id, label })),
+      )}`,
+    );
+  }
+
+  return lines.join(',\n');
 }
 
 /**
@@ -105,12 +119,24 @@ function frameComponentsOf(
   const components: { id: string; specifier: string }[] = [];
 
   for (const entry of entries) {
-    if (entry.render !== 'iframe' || seen.has(entry.id)) {
+    if (entry.render !== 'iframe') {
       continue;
     }
 
-    seen.add(entry.id);
-    components.push({ id: entry.id, specifier: entry.specifier });
+    // 组规则要 import 组里每一个成员：切换标签页时框里那份文档按新的登记名查表，
+    // 只 import 默认那个会让切过去之后撞上「框内没有这个组件」。
+    const referenced = entry.variantSpecifiers ?? [
+      { id: entry.id, specifier: entry.specifier },
+    ];
+
+    for (const { id, specifier } of referenced) {
+      if (seen.has(id)) {
+        continue;
+      }
+
+      seen.add(id);
+      components.push({ id, specifier });
+    }
   }
 
   return components;

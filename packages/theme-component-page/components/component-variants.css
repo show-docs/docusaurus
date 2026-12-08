@@ -1,0 +1,61 @@
+/* 组规则那一条的版式（`components/component-variants.tsx` 挂的类名）。
+
+   外层这一格整屏高（navbar 以下），里面竖着分成标签栏与框：标签栏按内容定高、不参与滚动，
+   剩下的高度全给框。框内那份文档自己滚（见 `component-frame.css`），所以外层不再长出一条滚动条。
+
+   `component-frame.css` 里的 `.component-frame` 定高是给「这一页只有一个框」那一条的；组规则里
+   由下面那条更具体的选择器改成占满剩余高度。承载它的那一格（`.container:has(iframe)`）与页脚
+   那一条选择器照旧命中，不必为组规则再写一遍。 */
+
+.component-variants {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--ifm-navbar-height));
+}
+
+.component-variants-tabs {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--ifm-color-emphasis-300);
+  background: var(--ifm-background-surface-color);
+  padding: 0.5rem 1rem;
+  overflow-x: auto;
+}
+
+.component-variants-tab {
+  cursor: pointer;
+  border: 0;
+  border-radius: var(--ifm-global-radius);
+  background: transparent;
+  padding: 0.4rem 0.9rem;
+  color: var(--ifm-color-content-secondary);
+  font: inherit;
+  white-space: nowrap;
+}
+
+.component-variants-tab:hover {
+  background: var(--ifm-color-emphasis-200);
+  color: var(--ifm-font-color-base);
+}
+
+.component-variants-tab--active {
+  background: var(--ifm-color-emphasis-200);
+  color: var(--ifm-font-color-base);
+  font-weight: var(--ifm-font-weight-semibold);
+}
+
+.component-variants-tab:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 1px;
+}
+
+.component-variants-panel {
+  flex: 1;
+  min-height: 0;
+}
+
+.component-variants .component-frame {
+  height: 100%;
+}

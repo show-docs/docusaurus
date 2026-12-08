@@ -8,15 +8,15 @@ Redoc 这一层怎么做到的、各处实测到的数字与取值。使用者�
 
 ## 组成
 
-| 文件                             | 编译吗              | 职责                                                                                                                                                                                                                                             |
-| -------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/index.mts`                  | ✅ `src/` → `dist/` | 入口：`loadContent()` 交回**一份组件与一条规则**（`{ id: 'redoc', component: '@theme/RedocView' }` 与 `{ key: 'redoc', match: 'boolean', component: 'redoc', render: 'iframe' }`）、层目录与本包的 webpack 差异（`worker_threads` 空模块，见下） |
-| `theme/RedocView/index.tsx`      | ❌ 站点编译         | **框内**那一格里 Redoc 那一份：挑地址、把亮暗写成 Redoc 认的那对 `<html>` 类名、按需取渲染接线（`LazyView`）、报回 `#` 段；「这一页归谁」不在这里判                                                                                              |
-| `components/redoc-spec.ts`       | ❌ 站点编译         | `oas3:` / `aas3:` 两把键的读法与先后（只本层认识它们），以及两把都写时那句开发期说明；不引 React、不引 DOM，所以 `theme/RedocView` 与单测引同一份                                                                                                |
-| `components/redoc-ui.tsx`        | ❌ 站点编译         | 浏览器端渲染 `RedocStandalone`（只收地址那一种入参），外面套 `HashRouter`；`LocationMirror` 把路由变化报给外层                                                                                                                                   |
-| `components/redoc-color-mode.ts` | ❌ 站点编译         | 把外层送来的亮暗写成框内 `<html>` 上的 `light` / `dark` —— Redoc 3.1.0 自己认的那对类名（见「亮暗模式」一节）                                                                                                                                    |
-| `components/redoc-ui.css`        | ❌ 站点编译         | 生效在框内那一页：收掉 Redoc 自己的三处东西（它那颗亮暗切换按钮、左栏底部的 Redocly 署名、章节标题旁那一整格操作按钮）。高度为什么不写在这里，见「高度」一节                                                                                     |
-| `tsconfig.build.json`            | ——                  | 构建项目：只有 `src/`，所以产物出口是 `dist/index.mjs`                                                                                                                                                                                           |
+| 文件                             | 编译吗              | 职责                                                                                                                                                                                                                                                                                                       |
+| -------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/index.mts`                  | ✅ `src/` → `dist/` | 入口：`loadContent()` 交回**一份组件与一条规则**（`{ id: 'redoc', component: '@theme/RedocView', group: 'api', label: 'Redoc', triggers: ['oas3', 'aas3'] }` 与 `{ key: 'redoc', match: 'boolean', component: 'redoc', render: 'iframe' }`）、层目录与本包的 webpack 差异（`worker_threads` 空模块，见下） |
+| `theme/RedocView/index.tsx`      | ❌ 站点编译         | **框内**那一格里 Redoc 那一份：挑地址、把亮暗写成 Redoc 认的那对 `<html>` 类名、按需取渲染接线（`LazyView`）、报回 `#` 段；「这一页归谁」不在这里判                                                                                                                                                        |
+| `components/redoc-spec.ts`       | ❌ 站点编译         | `oas3:` / `aas3:` 两把键的读法与先后（只本层认识它们），以及两把都写时那句开发期说明；不引 React、不引 DOM，所以 `theme/RedocView` 与单测引同一份                                                                                                                                                          |
+| `components/redoc-ui.tsx`        | ❌ 站点编译         | 浏览器端渲染 `RedocStandalone`（只收地址那一种入参），外面套 `HashRouter`；`LocationMirror` 把路由变化报给外层                                                                                                                                                                                             |
+| `components/redoc-color-mode.ts` | ❌ 站点编译         | 把外层送来的亮暗写成框内 `<html>` 上的 `light` / `dark` —— Redoc 3.1.0 自己认的那对类名（见「亮暗模式」一节）                                                                                                                                                                                              |
+| `components/redoc-ui.css`        | ❌ 站点编译         | 生效在框内那一页：收掉 Redoc 自己的三处东西（它那颗亮暗切换按钮、左栏底部的 Redocly 署名、章节标题旁那一整格操作按钮）。高度为什么不写在这里，见「高度」一节                                                                                                                                               |
+| `tsconfig.build.json`            | ——                  | 构建项目：只有 `src/`，所以产物出口是 `dist/index.mjs`                                                                                                                                                                                                                                                     |
 
 「编译吗」那一列的判据是谁编译 —— 站点的 Docusaurus 会编译 `theme/` 与 `components/`，
 本包就不编译第二遍；口径的产地在
@@ -388,6 +388,8 @@ iframe-protocol 的「四个方向各走一条路」一节。**那条框内路�
 `aas3:` 与 `oas3:` 是同一组 spec 键（`oas3:` 摆 OpenAPI、`aas3:` 摆 AsyncAPI 3），本层拿到的都
 只是一个地址，判据在厂商那边：Redoc 3 认文档里 `asyncapi:` 那一格（`redoc@3.3.0` 的 bundle 里有
 `asyncapi.startsWith('3.')` 这一格，`SpecType` 枚举是 `'openapi' | 'asyncapi' | 'graphql'`）。
+它们同时是本层组件登记里的 `triggers`：页面只写其中一把时，`theme-component-page` 会合成组规则
+并摆出标签页（AsyncAPI 那一页里没有 Stoplight，它只接 `oas3`）。
 所以本层**一行代码都不用改**：spec 键 → 送进框内的那份 frontmatter → 组件那份 `url` →
 `RedocStandalone` 的 `specUrl`，这一条路与文档类型无关。
 

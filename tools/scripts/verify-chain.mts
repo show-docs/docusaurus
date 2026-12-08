@@ -54,7 +54,10 @@ const discovered = await new PluginDiscovery(root, console).discover();
 const layers = layersFromPlugins({ siteDir: root, plugins: discovered });
 
 console.log('\n自动推导的主题层栈（内 → 外，无配置清单、无补丁）：');
-for (const l of layers) console.log(' '.repeat(3) + rel(l.owner));
+
+for (const l of layers) {
+  console.log(' '.repeat(3) + rel(l.owner));
+}
 
 // ---- 2. 从真实 build 产物回读包裹链 ----
 // 那条链走的是 `ChainDemo`：解析器包那份示例页（`packages/plugin-prev-layer-resolver/docs/chain-demo.md`）
@@ -102,26 +105,33 @@ const containsChain = (rendered: string[], chain: string[]): boolean =>
 */
 function outerArticle(html: string): string {
   const open = /<article\b[^>]*>/.exec(html);
+
   if (!open) {
     return '';
   }
+
   const start = open.index + open[0].length;
   const tag = /<\/?article\b[^>]*>/g;
   tag.lastIndex = start;
 
   let depth = 1;
   let match = tag.exec(html);
+
   while (match) {
     depth += match[0].startsWith('</') ? -1 : 1;
+
     if (depth === 0) {
       return html.slice(start, match.index);
     }
+
     match = tag.exec(html);
   }
+
   return html.slice(start);
 }
 
 let isOk = true;
+
 for (const { chain, file } of pages) {
   if (!fs.existsSync(path.join(root, file))) {
     // 缺页判红，不是少验一格：某一格的路径漂了一格（`routeBasePath`、slug、示例页改名），
@@ -131,6 +141,7 @@ for (const { chain, file } of pages) {
     isOk = false;
     continue;
   }
+
   const html = fs.readFileSync(path.join(root, file), 'utf8');
   const rendered = markersOf(html);
   const inArticle = markersOf(outerArticle(html));
@@ -177,7 +188,10 @@ console.log(`
 // 浏览器侧不读 `siteConfig.plugins`，所以这里看的是两份生成模块，而不是生成的浏览器配置。
 // 这一条同时钉住「本站声明的那几条真的被各包交了出来」—— 哪一层没声明或没交，表里就少一条。
 const SITE_FIRST = ['componentPage', 'scalar', 'redoc', 'stoplight', 'iframe'];
-const DEFAULT_TAIL = ['dbml_json', 'diff', 'markmap'];
+// 默认规则按键名排：`aas3` / `oas3` 是三条 API 层在组件登记里写同一个 `group` 与各自的
+// `triggers` 之后由机制层合成的触发规则（页面只写 spec 地址就得到标签页），`dbml_json` /
+// `diff` / `markmap` 是各包自己交的默认规则。
+const DEFAULT_TAIL = ['aas3', 'dbml_json', 'diff', 'markmap', 'oas3'];
 const FRAME_ROWS = [
   { component: 'scalar', key: 'scalar', specifier: '@theme/ScalarView' },
   { component: 'redoc', key: 'redoc', specifier: '@theme/RedocView' },
@@ -208,6 +222,7 @@ const generatedDir = path.join(root, '.docusaurus/theme-component-page');
 const registryFile = path.join(generatedDir, 'registry.ts');
 const frameRegistryFile = path.join(generatedDir, 'frame-registry.ts');
 console.log('\ncomponent-page 生成的两张表（各交出方的落点）：');
+
 if (fs.existsSync(registryFile) && fs.existsSync(frameRegistryFile)) {
   const source = fs.readFileSync(registryFile, 'utf8');
   // 生成模块里每条是 `key` / `match` / `source` / `render` / `component` / `props` 六行，
@@ -260,6 +275,7 @@ if (fs.existsSync(registryFile) && fs.existsSync(frameRegistryFile)) {
   console.log(
     `   ${orderOk ? '✅' : '❌'} 表的顺序（= 命中优先级）：${order.join(' > ') || '(无)'}`,
   );
+
   if (!orderOk) {
     console.log(
       `   → 期望 ${expected.join(' > ')}：站点 \`rules\` 那一列排前面（就是插件选项里写的先后），`,
@@ -279,11 +295,13 @@ if (fs.existsSync(registryFile) && fs.existsSync(frameRegistryFile)) {
     console.log(
       `   ${ok ? '✅' : '❌'} ${row.key}  render=${String(entry?.render)}  这一格由 ${String(entry?.specifier)} 铺在正文里`,
     );
+
     if (!ok) {
       console.log(
         `      → 期望 render=page、规则引用登记名 \`${row.component}\`，而那份组件在站点层栈里解析成 \`${row.specifier}\`。`,
       );
     }
+
     isOk &&= ok;
   }
 
@@ -300,13 +318,66 @@ if (fs.existsSync(registryFile) && fs.existsSync(frameRegistryFile)) {
     console.log(
       `   ${ok ? '✅' : '❌'} ${row.key}  render=iframe  → 框内登记名 ${row.component} = ${String(frame?.specifier)}`,
     );
+
     if (!ok) {
       console.log(
         `      → 期望这条规则 match=boolean、render=iframe 并引用登记名 \`${row.component}\`，那份组件在框内那张表里。`,
       );
     }
+
     isOk &&= ok;
   }
+
+  // 触发规则由组件登记里的 `group` / `triggers` 合成，不来自任何一条 `loadContent()` 的
+  // `rules`：页面只写 `oas3:` / `aas3:` 就命中，不必再写一个开关键。Stoplight 只声明接
+  // `oas3`，所以 AsyncAPI 那条规则的标签页里没有它。缺了这两条，spec 地址就给不出渲染器。
+  const TRIGGER_ROWS = [
+    {
+      key: 'aas3',
+      variants:
+        '[{"id":"redoc","label":"Redoc"},{"id":"scalar","label":"Scalar"}]',
+    },
+    {
+      key: 'oas3',
+      variants:
+        '[{"id":"redoc","label":"Redoc"},{"id":"scalar","label":"Scalar"},{"id":"stoplight","label":"Stoplight"}]',
+    },
+  ];
+
+  for (const row of TRIGGER_ROWS) {
+    const entry = entries.find((candidate) => candidate.key === row.key);
+    const block =
+      new RegExp(String.raw`\{\s*key: "${row.key}",[\s\S]*?\n {2}\}`).exec(
+        source,
+      )?.[0] ?? '';
+    const ok =
+      entry?.render === 'iframe' &&
+      entry.match === 'value' &&
+      entry.source === 'frontMatter' &&
+      block.includes(`variants: ${row.variants}`);
+    console.log(
+      `   ${ok ? '✅' : '❌'} ${row.key}  触发规则（match=value、只读 frontmatter）→ 标签页成员：${
+        row.key === 'oas3' ? 'redoc / scalar / stoplight' : 'redoc / scalar'
+      }`,
+    );
+
+    if (!ok) {
+      console.log(
+        `      → 期望 \`${row.key}\` 是一条 match=value、source=frontMatter、render=iframe 的组规则，variants 与成员各自声明的 \`triggers\` 对得上。三条 API 层是否都写了 \`group: 'api'\` 与正确的 \`triggers\`？`,
+      );
+    }
+
+    isOk &&= ok;
+  }
+
+  const groupMembers = ['redoc', 'scalar', 'stoplight'];
+  const groupFrameOk = groupMembers.every((id) =>
+    frameEntries.some((entry) => entry.id === id),
+  );
+  console.log(
+    `   ${groupFrameOk ? '✅' : '❌'} 组里三个渲染器都在框内那张表里（切换标签才查得到）`,
+  );
+  isOk &&= groupFrameOk;
 
   // `iframe:` 那一把键只由 `theme-iframe` 交出：卸载它，表里少这一条，上面三条 API 照常。
   const iframeEntry = entries.find((candidate) => candidate.key === 'iframe');
@@ -317,11 +388,13 @@ if (fs.existsSync(registryFile) && fs.existsSync(frameRegistryFile)) {
       iframeEntry?.source,
     )}，match=${String(iframeEntry?.match)}）`,
   );
+
   if (!iframeOk) {
     console.log(
       '   → 期望 source=frontMatter、match=value：正文里恰好有一条同名导出就把整页换成框，不是作者的本意。',
     );
   }
+
   isOk &&= iframeOk;
 
   // 那条通用框内路由真的生成了页面：三条 API 都落在这**一条**路由上（渲染哪个组件由送进框里的
@@ -335,11 +408,13 @@ if (fs.existsSync(registryFile) && fs.existsSync(frameRegistryFile)) {
       framePage ? `：${framePage}` : ''
     }`,
   );
+
   if (framePage === undefined) {
     console.log(
       '   → 没找到 build/__component-frame：机制层在 `allContentLoaded` 里把它 `addRoute` 出去，缺了就是那条注册没跑。',
     );
   }
+
   isOk &&= framePage !== undefined;
 } else {
   console.log(
@@ -361,6 +436,7 @@ const WORD_COUNT_PAGES = [
   { file: 'build/themes/index.html', titles: ['内容根字数'] },
 ];
 console.log('\nword-count 的产物回读（::word-count 应当换成那一块统计）：');
+
 for (const { file, titles } of WORD_COUNT_PAGES) {
   const full = path.join(root, file);
   const html = fs.existsSync(full) ? fs.readFileSync(full, 'utf8') : '';
@@ -369,11 +445,13 @@ for (const { file, titles } of WORD_COUNT_PAGES) {
     new RegExp(`aria-label=["']?${title}`).test(html),
   );
   console.log(`   ${ok ? '✅' : '❌'} ${file}`);
+
   if (!ok) {
     console.log(
       `   → 没找到那一块（\`aria-label\` 写着 ${titles.map((title) => `「${title}」`).join('')}）：预处理器没挂上，或指令那一行（含范围词）没被认出来。`,
     );
   }
+
   isOk &&= ok;
 }
 
@@ -393,17 +471,21 @@ console.log('\nCSS 产物（压缩器没吃掉嵌套规则）：');
 const cssFiles = fs.existsSync(CSS_DIR)
   ? fs.readdirSync(CSS_DIR).filter((file) => file.endsWith('.css'))
   : [];
+
 if (cssFiles.length === 0) {
   console.log('   ❌ 没有 build/assets/css/*.css（pnpm build 应当产出）');
   isOk = false;
 }
+
 for (const file of cssFiles) {
   const css = fs.readFileSync(path.join(CSS_DIR, file), 'utf8');
   // 花括号总账：坏点时是 -1，之后所有规则跟着少一层嵌套
   let depth = 0;
+
   for (const char of css) {
     depth += char === '{' ? 1 : char === '}' ? -1 : 0;
   }
+
   // `style.<hash>.css` 里是 scalar 的嵌套（`@scalar/api-reference` 的 style.css）：坏点时
   // 整条 `.client-libraries__select` 都不在，所以按选择器名找。不按 `&` 找 —— lightningcss
   // 会按 browserslist 决定摊平还是原样保留，`&` 留着只是当前目标下的形状。
@@ -419,6 +501,7 @@ for (const file of cssFiles) {
         : ''
     }`,
   );
+
   if (!ok) {
     console.log(
       '   → 嵌套规则被压缩器吃了：CSS 压缩器换回默认的 cssnano + clean-css（主要是 clean-css）就会这样，',
@@ -427,6 +510,7 @@ for (const file of cssFiles) {
       '      去看 docusaurus.config.mjs 的 `future.faster.lightningCssMinimizer`。',
     );
   }
+
   isOk &&= ok;
 }
 
@@ -450,8 +534,10 @@ console.log(
 function pageJson(dir: string): string[] {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
   const found: string[] = [];
+
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
+
     if (entry.isDirectory()) {
       found.push(...pageJson(full));
     } else if (
@@ -462,6 +548,7 @@ function pageJson(dir: string): string[] {
       found.push(full);
     }
   }
+
   return found;
 }
 
@@ -470,11 +557,13 @@ function badgeParents(value: unknown, parent = ''): string[] {
   if (Array.isArray(value)) {
     return value.flatMap((item) => badgeParents(item, parent));
   }
+
   if (typeof value !== 'object' || value === null) {
     return [];
   }
 
   const found: string[] = [];
+
   for (const [key, child] of Object.entries(value)) {
     if (key === 'gitBadge') {
       found.push(parent);
@@ -482,6 +571,7 @@ function badgeParents(value: unknown, parent = ''): string[] {
       found.push(...badgeParents(child, key));
     }
   }
+
   return found;
 }
 
@@ -500,6 +590,7 @@ if (docInstances.length === 0) {
   );
   isOk = false;
 }
+
 for (const instance of docInstances) {
   const parents = new Set(
     pageJson(path.join(docsDir, instance)).flatMap((file) =>
@@ -510,6 +601,7 @@ for (const instance of docInstances) {
   console.log(
     `   ${ok ? '✅' : '❌'} ${instance}  父键：${[...parents].toSorted((a, b) => a.localeCompare(b)).join(' / ') || '(一枚徽标都没有)'}`,
   );
+
   if (!ok) {
     console.log(
       '      → 期望 `sidebar_custom_props`（本包写进 frontmatter 那一格）与 `customProps`（官方接进侧边栏那一格）',
@@ -521,6 +613,7 @@ for (const instance of docInstances) {
       '        只有前者 = 侧边栏没跟上；只有后者不可能（那一格是从 frontmatter 抄来的）。',
     );
   }
+
   isOk &&= ok;
 }
 

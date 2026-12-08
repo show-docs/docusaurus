@@ -8,13 +8,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { LoadContext } from '@docusaurus/types';
 
 import { normalizeSiteColumn } from '../packages/theme-component-page/src/config.mts';
-import {
-  buildRuleTable,
-  type TableEntry,
-} from '../packages/theme-component-page/src/contribute.mts';
-import themeComponentPage, {
-  type ComponentPageThemeOptions,
-} from '../packages/theme-component-page/src/index.mts';
+import { buildRuleTable } from '../packages/theme-component-page/src/contribute.mts';
+import type { TableEntry } from '../packages/theme-component-page/src/contribute.mts';
+import themeComponentPage from '../packages/theme-component-page/src/index.mts';
+import type { ComponentPageThemeOptions } from '../packages/theme-component-page/src/index.mts';
 import {
   renderFrameRegistryModule,
   renderRegistryModule,
@@ -75,6 +72,38 @@ const ruleOf = (
   id: string,
   extra: Record<string, unknown> = {},
 ): Record<string, unknown> => ({ key, component: id, ...extra });
+
+/** 三个写同一个 `group` 的登记：按各自的触发键合成组规则，页面上是一排标签页。 */
+const groupedTableOf = (): TableEntry[] =>
+  buildRuleTable(
+    normalizeSiteColumn(
+      [
+        {
+          id: 'redoc',
+          component: '@theme/RedocView',
+          group: 'api',
+          label: 'Redoc',
+          triggers: ['oas3', 'aas3'],
+        },
+        {
+          id: 'scalar',
+          component: '@theme/ScalarView',
+          group: 'api',
+          label: 'Scalar',
+          triggers: ['oas3', 'aas3'],
+        },
+        {
+          id: 'stoplight',
+          component: '@theme/StoplightView',
+          group: 'api',
+          label: 'Stoplight',
+          triggers: ['oas3'],
+        },
+      ],
+      [],
+    ),
+    [],
+  ).entries;
 
 describe('renderRegistryModule：空表也要出一份', () => {
   it('一张表都没有：没有 import，rules 是空数组', () => {
@@ -199,6 +228,45 @@ describe('renderRegistryModule：`render: iframe` 那条不替父文档下载渲
     expect(source).toContain('import ComponentPage0 from "@theme/PageWidget";');
     expect(source).toContain('Component: ComponentPage0');
     expect(source).not.toContain('ComponentPage1');
+  });
+});
+
+describe('renderRegistryModule：组规则铺成一排标签页的数据，父文档不下载任何渲染器', () => {
+  it('文档页那一份每把触发键一条规则，只带 id / label：没有说明符，也没有 Component', () => {
+    const source = renderRegistryModule(groupedTableOf());
+
+    expect(source).toContain('key: "aas3",');
+    expect(source).toContain('key: "oas3",');
+    expect(source).toContain('match: "value",');
+    expect(source).toContain('source: "frontMatter",');
+    expect(source).toContain('render: "iframe",');
+    expect(source).toContain(
+      'variants: [{"id":"redoc","label":"Redoc"},{"id":"scalar","label":"Scalar"},{"id":"stoplight","label":"Stoplight"}]',
+    );
+    expect(source).toContain(
+      'variants: [{"id":"redoc","label":"Redoc"},{"id":"scalar","label":"Scalar"}]',
+    );
+    expect(source).not.toContain('@theme/RedocView');
+    expect(source).not.toContain('@theme/ScalarView');
+    expect(source).not.toContain('@theme/StoplightView');
+    expect(source).not.toContain('Component: ComponentPage');
+  });
+
+  it('框内那一份把所有触发键的成员各 import 一次（切换过去才查得到）', () => {
+    const source = renderFrameRegistryModule(groupedTableOf());
+
+    expect(source).toContain('import FrameComponent0 from "@theme/RedocView";');
+    expect(source).toContain(
+      'import FrameComponent1 from "@theme/ScalarView";',
+    );
+    expect(source).toContain(
+      'import FrameComponent2 from "@theme/StoplightView";',
+    );
+    expect(source).toContain('{ id: "redoc", Component: FrameComponent0 }');
+    expect(source).toContain('{ id: "scalar", Component: FrameComponent1 }');
+    expect(source).toContain('{ id: "stoplight", Component: FrameComponent2 }');
+    // 两条触发规则都引用同一批成员：框内那张表按登记名去重，只 import 一次。
+    expect(source.match(/import FrameComponent/g)?.length).toBe(3);
   });
 });
 
@@ -386,6 +454,19 @@ describe('生成文件那一格的键名与两份声明同步', () => {
     const body = /export const rules = \[([\s\S]*?)\n\];/u.exec(source)?.[1];
 
     expect(ordered(rowFieldNames(body!))).toEqual(ordered(PAGE_SHAPES));
+  });
+
+  it('组规则：在规则六格之外多一格 variants（页面那一侧只带 id / label）', () => {
+    const source = renderRegistryModule(groupedTableOf());
+    const body = /export const rules = \[([\s\S]*?)\n\];/u.exec(source)?.[1];
+    // 每把触发键一条规则，字段集合相同；这里看的是形状，去重后再比。
+    const fields = new Set(
+      body!.matchAll(/^ {4}(\w+):/gm).map(([, name]) => name!),
+    );
+
+    expect(ordered([...fields])).toEqual(
+      ordered([...ruleFields(), 'variants']),
+    );
   });
 
   it('框内那一份：产物里那一格的键名就是声明里那两个', () => {

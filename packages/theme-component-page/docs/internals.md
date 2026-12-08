@@ -22,28 +22,29 @@ flowchart TD
 
 ## 组成
 
-| 文件                                         | 谁编译它               | 管什么                                                                                                                           |
-| -------------------------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `src/index.mts`                              | `tsc` → `dist/`        | 插件入口：校验站点那两格、挂主题层、在 `allContentLoaded` 收集各插件交回的那一格、合成表、写两份生成模块、注册那条框内路由       |
-| `src/config.mts`                             | `tsc` → `dist/`        | 组件登记表与规则表的校验与归一化（配置期，红在「加载配置」那一句）：四种臂、两种读法、两种落点、`props` 判到底、两组保留键名     |
-| `src/contribute.mts`                         | `tsc` → `dist/`        | 别的插件交回那一条约定的读取，以及全站那一张最终表的合成（登记名去重、抢键红、站点那一列排前面、剩下的按键名固定字符串顺序追加） |
-| `src/registry-module.mts`                    | `tsc` → `dist/`        | 两份生成模块的**文本**（配置期，纯函数）：文档页那一份与框内那一份，按 `render` 分两侧                                           |
-| `src/frame-route.ts`                         | `tsc` → `dist/`        | 那条通用框内路由的名字与地址算法（注册侧与请求侧共用同一份，所以常量必须住在 `src/`，见 `lib/frame-route.ts` 头上那句）          |
-| `lib/component-page.ts`                      | 用它的站点编（不编译） | 条目形状 + 命中判据 + 入参组装 + 落空与多命中告警；不引 React、不引 DOM                                                          |
-| `lib/frame-messages.ts`                      | 用它的站点编（不编译） | 那四条跨文档消息的形状、`isFrame*` 那道门槛、送出去那份数据的 JSON 判据                                                          |
-| `lib/frame-sync.tsx`                         | 用它的站点编（不编译） | 两侧的消息循环：外层 `useFrameHandshake`（握手 + 配色 + 接住框里报的那一段）、框内 `FrameBridgeProvider` / 那几条读状态的 hook   |
-| `lib/frame-url.ts`                           | 用它的站点编（不编译） | 框内那份文档的地址（同源、跟着 `trailingSlash`、从不带查询参数）与一条外部地址在这一页上能不能用（只升不降）                     |
-| `lib/frame-view.tsx`                         | 用它的站点编（不编译） | 框内那一页按需取渲染器那层壳（`useLazyView` / `LazyView`）：取之前只有一句话、取不到在框里摆一条看得见的说明                     |
-| `lib/frontmatter-values.ts`                  | 用它的站点编（不编译） | 「一组键里这一页写了哪几把」那一份读法（各条 API 层自己传入 `oas3` / `aas3` 那一串，机制层不认得它们）                           |
-| `lib/location-mirror.tsx`                    | 用它的站点编（不编译） | 把框内那份文档地址里 `#` 那一段报给外层那一格（Redoc / Elements 共用，`useLocation` 由各层自己交进来，不在这里选路由包）         |
-| `lib/view-layer-shell.tsx`                   | 用它的站点编（不编译） | 「在正文上方多插一块视图」那三条层共用的外壳（错误边界 + 挂起边界 + 视图 → 分隔线 → 容器 + 宽度补丁）                            |
-| `lib/view-layer.ts` / `view-layer-labels.ts` | 用它的站点编（不编译） | 那句宽度补丁的文本与那一族提示文案的形状                                                                                         |
-| `lib/isolate-renderer-css.ts`                | 用它的站点编（不编译） | 把某一份第三方静态样式表从「并进全站那一份 css」改成「单独一个产物」的那条 webpack 接线（`theme-scalar` / `theme-stoplight` 用） |
-| `types/component-page.d.ts`                  | 不产出（只有类型）     | 那两张表的形状：配置期校验它、浏览器期读它，两侧引同一份                                                                         |
-| `types/component-page-specifiers.d.ts`       | 不产出（只有类型）     | 告诉 TS 那两份生成模块存在，并把它们的形状钉成上面那一份                                                                         |
-| `theme/DocItem/index.tsx`                    | 用它的站点编（不编译） | 判表的那一格：命中 `page` 就挂组件，命中 `iframe` 就挂那个同源框，落空交回 `@theme-init/DocItem`                                 |
-| `theme/ComponentFramePage/index.tsx`         | 用它的站点编（不编译） | 框内那一份独立文档：按登记名查组件、四种看得见的状态，不套站点 Layout、不重判那张表                                              |
-| `components/component-frame.tsx` / `.css`    | 用它的站点编（不编译） | 外层文档里那一个 `<iframe>`：数据合法才挂、送不出的那一格在外层就挡下来给一句说明                                                |
+| 文件                                         | 谁编译它               | 管什么                                                                                                                                                              |
+| -------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/index.mts`                              | `tsc` → `dist/`        | 插件入口：校验站点那两格、挂主题层、在 `allContentLoaded` 收集各插件交回的那一格、合成表、写两份生成模块、注册那条框内路由                                          |
+| `src/config.mts`                             | `tsc` → `dist/`        | 组件登记表与规则表的校验与归一化（配置期，红在「加载配置」那一句）：四种臂、两种读法、两种落点、`group` / `label` / `triggers` 这一组、`props` 判到底、两组保留键名 |
+| `src/contribute.mts`                         | `tsc` → `dist/`        | 别的插件交回那一条约定的读取，以及全站那一张最终表的合成（登记名去重、抢键红、按触发键合成组规则、站点那一列排前面、剩下的按键名固定字符串顺序追加）                |
+| `src/registry-module.mts`                    | `tsc` → `dist/`        | 两份生成模块的**文本**（配置期，纯函数）：文档页那一份与框内那一份，按 `render` 分两侧                                                                              |
+| `src/frame-route.ts`                         | `tsc` → `dist/`        | 那条通用框内路由的名字与地址算法（注册侧与请求侧共用同一份，所以常量必须住在 `src/`，见 `lib/frame-route.ts` 头上那句）                                             |
+| `lib/component-page.ts`                      | 用它的站点编（不编译） | 条目形状 + 命中判据 + 入参组装 + 落空与多命中告警；不引 React、不引 DOM                                                                                             |
+| `lib/frame-messages.ts`                      | 用它的站点编（不编译） | 那四条跨文档消息的形状、`isFrame*` 那道门槛、送出去那份数据的 JSON 判据                                                                                             |
+| `lib/frame-sync.tsx`                         | 用它的站点编（不编译） | 两侧的消息循环：外层 `useFrameHandshake`（握手 + 配色 + 接住框里报的那一段）、框内 `FrameBridgeProvider` / 那几条读状态的 hook                                      |
+| `lib/frame-url.ts`                           | 用它的站点编（不编译） | 框内那份文档的地址（同源、跟着 `trailingSlash`、从不带查询参数）与一条外部地址在这一页上能不能用（只升不降）                                                        |
+| `lib/frame-view.tsx`                         | 用它的站点编（不编译） | 框内那一页按需取渲染器那层壳（`useLazyView` / `LazyView`）：取之前只有一句话、取不到在框里摆一条看得见的说明                                                        |
+| `lib/frontmatter-values.ts`                  | 用它的站点编（不编译） | 「一组键里这一页写了哪几把」那一份读法（各条 API 层自己传入 `oas3` / `aas3` 那一串，机制层不认得它们）                                                              |
+| `lib/location-mirror.tsx`                    | 用它的站点编（不编译） | 把框内那份文档地址里 `#` 那一段报给外层那一格（Redoc / Elements 共用，`useLocation` 由各层自己交进来，不在这里选路由包）                                            |
+| `lib/view-layer-shell.tsx`                   | 用它的站点编（不编译） | 「在正文上方多插一块视图」那三条层共用的外壳（错误边界 + 挂起边界 + 视图 → 分隔线 → 容器 + 宽度补丁）                                                               |
+| `lib/view-layer.ts` / `view-layer-labels.ts` | 用它的站点编（不编译） | 那句宽度补丁的文本与那一族提示文案的形状                                                                                                                            |
+| `lib/isolate-renderer-css.ts`                | 用它的站点编（不编译） | 把某一份第三方静态样式表从「并进全站那一份 css」改成「单独一个产物」的那条 webpack 接线（`theme-scalar` / `theme-stoplight` 用）                                    |
+| `types/component-page.d.ts`                  | 不产出（只有类型）     | 那两张表的形状：配置期校验它、浏览器期读它，两侧引同一份                                                                                                            |
+| `types/component-page-specifiers.d.ts`       | 不产出（只有类型）     | 告诉 TS 那两份生成模块存在，并把它们的形状钉成上面那一份                                                                                                            |
+| `theme/DocItem/index.tsx`                    | 用它的站点编（不编译） | 判表的那一格：命中 `page` 就挂组件，命中 `iframe` 就挂那个同源框，落空交回 `@theme-init/DocItem`                                                                    |
+| `theme/ComponentFramePage/index.tsx`         | 用它的站点编（不编译） | 框内那一份独立文档：按登记名查组件、四种看得见的状态，不套站点 Layout、不重判那张表                                                                                 |
+| `components/component-frame.tsx` / `.css`    | 用它的站点编（不编译） | 外层文档里那一个 `<iframe>`：数据合法才挂、送不出的那一格在外层就挡下来给一句说明                                                                                   |
+| `components/component-variants.tsx` / `.css` | 用它的站点编（不编译） | 组规则那一格：一排渲染器标签页 + 当前选中的那个框；每个渲染器的 `#` 段分开记，切换走 `replaceState`                                                                 |
 
 `src/` 编成 `dist/`，其余都是源码 —— 配置期要跑的代码只有 `src/` 那一格，包里没有第二条源码出口
 （口径与代价记在[编译插件包的维护者文档](../../plugin-compile-source/docs/internals.md) 的
@@ -204,6 +205,37 @@ flowchart TD
 **真的** `loadContext` + `loadPluginConfigs`，再照 core 的口径把各插件 `loadContent()` 的结果收进
 `allContent`，要求合成结果与顺序真的落进那两份生成文件，并证明没装本包的站点里贡献方照样装载）。
 
+## 组规则：每个触发键一组渲染器
+
+三个 API 渲染器包各自登记组件时多写 `group: 'api'`、`label` 与 `triggers`（`redoc` / `scalar`
+这两个成员都接 `oas3` 与 `aas3`，`stoplight` 只接 `oas3`），`src/contribute.mts` 的 `addGroupRules()` 就在
+默认规则里**按每把触发键**合成一条：`key` = 那把触发键、判法 `value`（要非空文本）、只读
+frontmatter、落点 `iframe`，成员是同一组里声明了这把键的所有登记（按登记名的固定字符串顺序排，
+第一条是默认渲染器）。页面写 `oas3: /openapi.yaml` 就够了，站点配置里不列成员 —— 这是
+「免配置切换」的全部，也不再需要额外的开关键。
+
+- **成员从登记表来，不从规则表来**：`group` / `triggers` 是组件登记上的身份，组规则是它的
+  投影。所以三个包各交各的规则（`scalar:` / `redoc:` / `stoplight:`）照旧能用，只有页面写
+  触发键（spec 地址）时才走标签页。
+- **每把触发键只看声明了它的成员**：OpenAPI 页（`oas3:`）三个渲染器都在；AsyncAPI 3 页
+  （`aas3:`）只有 Redoc / Scalar，Stoplight 不出现。某把触发键下只剩一个成员时也合成，只是
+  `component-variants` 不渲染标签栏。
+- **顺序不读装载顺序**：成员按登记名排序，第一条是默认（`redoc` < `scalar` < `stoplight`）；
+  多装一个组员、把 `plugins` 调个位都不改变默认与标签顺序。
+- **站点仍能作主**：触发规则进的是默认规则那一列，所以站点 `rules` 里写 `'oas3'`（引用、提前）、
+  写一条完整规则（覆写）或 `{ key: 'oas3', enabled: false }`（关掉）都与其他默认规则同一口径。
+  站点写过完整规则或关掉时，这一把触发键不再合成（`taken`），其余触发键照常 —— 这是站点明确
+  接手了这一把键。
+- **同一把键只能有一个来源**：某个包交了一条 `key: 'oas3'` 的默认规则、又有组声明了 `oas3`
+  触发键，或者两个组都声明了 `oas3`，合成那一步直接点名，避免组规则悄悄顶掉一条真规则。站点
+  显式接管这把键（完整规则或 `enabled: false`）时不再红。
+- **产物仍分两份**：文档页那一份的组规则只带 `variants: [{ id, label }]`；框内那一份按
+  `variantSpecifiers` 逐个 `import` 组里每个成员。切换标签只换登记名与 iframe 的 `key`，
+  父文档不会因此下载任何渲染器。
+- **协议不变**：每个成员还是 `init(登记名, 数据)` 那一套；切换时 `component-variants` 把外层
+  当前 `#` 段记在旧成员名下、把新成员上次那段写回地址（`replaceState`，不新增历史记录），
+  新框起来时按常规握手读到的就是它自己那段。
+
 ## `render: 'iframe'` 那一侧
 
 一条规则写 `render: 'iframe'` 之后发生的事，全部在本层里，不需要别的包参与：
@@ -251,8 +283,10 @@ https 页面上把 `http:` 升上来）。它不提供 `DocItem`、不提供通�
 
 三条 API 层（`theme-scalar` / `theme-redoc` / `theme-stoplight`）各交一对：一个组件（指向自己
 `theme/` 里那份**框内**视图 `@theme/ScalarView` / `@theme/RedocView` / `@theme/StoplightView`）
-和一条 `{ key, match: 'boolean', render: 'iframe' }` 的规则；要渲染哪份文档读它们自己的那两把
-spec 键（`oas3:` / `aas3:`），键名由它们自己传给 `lib/frontmatter-values.ts`，机制层不认得。
+和一条 `{ key, match: 'boolean', render: 'iframe' }` 的显式规则；组件登记上还声明了
+`group: 'api'`、`label` 与 `triggers`（`oas3` / `aas3`，Stoplight 只接 `oas3`），页面只写
+spec 地址就自动命中组规则（见下一节）。渲染哪份文档读它们自己的那两把 spec 键，键名由它们
+自己传给 `lib/frontmatter-values.ts`，机制层不认得。
 
 `theme-markmap`、`theme-erd`、`theme-diff` 是另外三个交出方，走的还是同一条约定：各交回
 `{ key: 'markmap', match: 'options', component: 'markmap' }`、

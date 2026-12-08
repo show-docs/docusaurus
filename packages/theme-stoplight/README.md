@@ -1,9 +1,10 @@
 # @show-docs/docusaurus-theme-stoplight
 
 用 [Stoplight Elements](https://github.com/Stoplight/elements) 渲染 OpenAPI 文档的 Docusaurus
-主题插件。frontmatter 写 `stoplight: true`（渲染哪份文档由 spec 键 `oas3:` / `aas3:` 给）时，
-该文档页整页换成一个**同源** iframe，Elements 在 component-page 那条通用框内路由
-（`/__component-frame`）的一份独立文档里渲染那份文档。
+主题插件。页面写 `oas3:`（spec 地址）就自动命中 API 渲染器组；只装本包时整页换成一个**同源**
+iframe，Elements 在 component-page 那条通用框内路由（`/__component-frame`）的一份独立文档里
+渲染那份文档。显式写 `stoplight: true` 可把这一页固定在 Stoplight（站点 `rules` 把它排在
+触发规则之前时）。
 
 `oas3:` 摆 **OpenAPI**、`aas3:` 摆 **AsyncAPI 3** —— 两把都是 spec 键、给的都是地址。它们的读法
 （取第一把非空的、两把都写时告警）走 component-page 那份共用判据，三条 API 层同一份说明，记在
@@ -45,23 +46,35 @@ export default {
 站点 component-page 的 `rules` 那一列（写法见
 [component-page 的 README](../theme-component-page/README.md)）。
 
+那条组件登记还写着 `group: 'api'`、`label: 'Stoplight'` 与 `triggers: ['oas3']`：与
+`theme-scalar`、`theme-redoc` 同一组，但本层只接 OpenAPI。页面只写 spec 地址
+（`oas3: /openapi.yaml`）就自动命中这一组；三个包都装着时出现一排渲染器标签页，可以在三者之间
+切换，站点配置里不必列成员（`aas3:` 那一页的标签页里没有 Stoplight）。只装本包时直接渲染
+Stoplight，没有标签栏。单独要 Stoplight 时写 `stoplight: true`，并把 `stoplight` 排在站点
+`rules` 的默认触发规则之前，那一页就不会出现标签页。
+
 ### 写 frontmatter
 
 ```md
 ---
 title: 订单 API
-stoplight: true
 oas3: /openapi.yaml
 ---
 ```
 
-`stoplight` 只写布尔 `true`：它说的是「这一层接这一页」。要渲染哪份文档由 spec 键给（OpenAPI
-写 `oas3:`，AsyncAPI 3 写 `aas3:`）—— `static/openapi.yaml` 对应 `/openapi.yaml`，也可以写
-完整 URL（跨域时对方需允许 CORS）。命中后整页换成 iframe，不保留文档正文外壳，也不渲染别的层
-挂在正文上方那些东西。框里只接**文档地址**这一种入参，不支持传入内联文档。
+只写 spec 键就够了：`oas3:` 既是这一组渲染器的触发键，也是要渲染的文档地址 ——
+`static/openapi.yaml` 对应 `/openapi.yaml`，也可以写完整 URL（跨域时对方需允许 CORS）。
+`aas3:` 不是本层的触发键（本层只接 OpenAPI），只写它不会命中这一层。
 
-这一层只覆盖 **OpenAPI** —— `oas3:`（或 `aas3:`）给一份 AsyncAPI 3 文档过来，Elements 那边
-不认，本层没测过。两把键的读法在本层（`components/stoplight-spec.ts`），机制层不认识它们。
+要和另两个 API 渲染器一起切换，就这样写；只装本包时直接渲染 Stoplight，没有标签栏。要固定
+Stoplight 就再加 `stoplight: true`，并让站点 `rules` 把 `stoplight` 排在默认触发规则之前。
+显式键本身只说「这一层接这一页」，不给地址；只写显式键、没给 spec 地址时框照挂，框里摆本层
+那句说明。命中后整页换成 iframe，不保留文档正文外壳，也不渲染别的层挂在正文上方那些东西。
+框里只接**文档地址**这一种入参，不支持传入内联文档。
+
+这一层只覆盖 **OpenAPI** —— `oas3:`（或显式键配 `aas3:`）给一份 AsyncAPI 3 文档过来，
+Elements 那边不认，本层没测过。两把键的读法在本层（`components/stoplight-spec.ts`），机制层
+不认识它们。
 
 ## 配置
 
@@ -101,8 +114,8 @@ oas3: /openapi.yaml
 - iframe 内容对搜索引擎和抓取工具不可见；产物里只有 `build/theme-stoplight/docs/stoplight-demo/index.html` 一份页面。
 - 滚动条在框内，更准确地说由 Elements 的两条内层容器负责滚动；键盘焦点需要先进入框内。
 - 页面上的 `#` 由 Elements 占用，正文标题锚点不适用。
-- 写了 `stoplight: true` 却没给 `oas3:` / `aas3:`：命中还是命中、框照挂，框里摆本层那句「这一页
-  没给 Stoplight 要渲染的文档」的说明，而不是一个人点进一页空白。
+- 显式写了 `stoplight: true` 却没给 `oas3:` / `aas3:`：命中还是命中、框照挂，框里摆本层那句
+  「这一页没给 Stoplight 要渲染的文档」的说明，而不是一个人点进一页空白。
 - spec 地址必须能从浏览器访问；外网地址需要配置 CORS。
 
 ## 相关文档

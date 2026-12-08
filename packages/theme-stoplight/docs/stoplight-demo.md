@@ -58,3 +58,8 @@ oas3: /openapi-stoplight.yaml
 `docusaurus.config.mjs`：`scalar` → `redoc` → `stoplight` → `iframe`），与各包在 `plugins` 里的声明
 先后无关，所以这一页与 redoc 那把键同写时是 redoc 赢。先后这一件事的用例见
 `test/e2e/features/frame-precedence.feature`。
+
+只写 spec 地址 `oas3:` 时，机制层还会按触发键合成组规则，页面上是一排渲染器标签页；这一页
+显式写 `stoplight: true` 是为了把页面固定在 Stoplight，本站 `rules` 把 `stoplight` 排在那些
+触发规则之前。标签页版本见
+[多个渲染器切换示例](/theme-component-page/docs/renderer-switch-demo)。

@@ -14,14 +14,16 @@ import {
 import {
   buildRuleTable,
   collectContributions,
-  type ContributedColumn,
-  type RuleTable,
 } from '../packages/theme-component-page/src/contribute.mts';
-import themeComponentPage, {
-  type ComponentPageThemeOptions,
-} from '../packages/theme-component-page/src/index.mts';
+import type {
+  ContributedColumn,
+  RuleTable,
+} from '../packages/theme-component-page/src/contribute.mts';
+import themeComponentPage from '../packages/theme-component-page/src/index.mts';
+import type { ComponentPageThemeOptions } from '../packages/theme-component-page/src/index.mts';
 
-import { makePluginSite, warnSink, type PluginSite } from './helpers.mts';
+import { makePluginSite, warnSink } from './helpers.mts';
+import type { PluginSite } from './helpers.mts';
 
 /**
 ## 两张表怎么合成一张
@@ -42,7 +44,9 @@ const columnOf = (from: string, declared: unknown): ContributedColumn => ({
   ...normalizeContribution(declared, `componentPage（${from} 交出的）`),
 });
 
-/** 某个包登记一个组件、并为它配一条默认规则：最常见的那一种贡献。 */
+/**
+某个包登记一个组件、并为它配一条默认规则：最常见的那一种贡献。
+*/
 const pkgOf = (
   from: string,
   id: string,
@@ -52,6 +56,19 @@ const pkgOf = (
   columnOf(from, {
     components: [{ id, component: specifier }],
     rules: [{ key, component: id }],
+  });
+
+/** 一条参与 `api` 组的渲染器登记：组件 + 标签 + 它自己那把键的规则。 */
+const apiOf = (
+  from: string,
+  id: string,
+  specifier: string,
+  label: string,
+  triggers: readonly string[] = ['oas3', 'aas3'],
+): ContributedColumn =>
+  columnOf(from, {
+    components: [{ id, component: specifier, group: 'api', label, triggers }],
+    rules: [{ key: id, component: id, render: 'iframe' }],
   });
 
 /** 站点那一列里登记一个组件的写法（`component` 是说明符，与包交出的同一形状）。 */
@@ -514,6 +531,191 @@ describe('buildRuleTable：那条规则引用的组件是谁登记的，跟它�
     expect(table.entries[0]!.specifier).toBe('@theme/Mine');
     // 一个包的两条里只有一条被压掉：提示只报那一条。
     expect(table.notices).toHaveLength(1);
+  });
+});
+
+describe('buildRuleTable：组件登记的 group 按 triggers 合成可切换的默认规则', () => {
+  const threeRenderers = (): ContributedColumn[] => [
+    apiOf('pkg-redoc', 'redoc', '@theme/RedocView', 'Redoc'),
+    apiOf('pkg-scalar', 'scalar', '@theme/ScalarView', 'Scalar'),
+    // Stoplight 只接 OpenAPI：AsyncAPI 那一页的标签页里不该出现它。
+    apiOf('pkg-stoplight', 'stoplight', '@theme/StoplightView', 'Stoplight', [
+      'oas3',
+    ]),
+  ];
+
+  /** 表里那把触发键；没有就红，而不是让后面的断言在 `undefined` 上炸。 */
+  const triggerEntryOf = (table: Pick<RuleTable, 'entries'>, key: string) => {
+    const entry = table.entries.find((item) => item.key === key);
+
+    if (entry === undefined) {
+      throw new TypeError(`表里没有合成的 \`${key}\` 组规则`);
+    }
+
+    return entry;
+  };
+
+  it('每把触发键一条默认规则：成员按登记名排，只列声明接这把键的成员', () => {
+    const table = buildRuleTable(siteOf(undefined, []), threeRenderers());
+    const oas3 = triggerEntryOf(table, 'oas3');
+    const aas3 = triggerEntryOf(table, 'aas3');
+
+    expect(oas3.render).toBe('iframe');
+    expect(oas3.match).toBe('value');
+    expect(oas3.source).toBe('frontMatter');
+    expect(oas3.variants).toEqual([
+      { id: 'redoc', label: 'Redoc' },
+      { id: 'scalar', label: 'Scalar' },
+      { id: 'stoplight', label: 'Stoplight' },
+    ]);
+    expect(oas3.variantSpecifiers).toEqual([
+      { id: 'redoc', label: 'Redoc', specifier: '@theme/RedocView' },
+      { id: 'scalar', label: 'Scalar', specifier: '@theme/ScalarView' },
+      {
+        id: 'stoplight',
+        label: 'Stoplight',
+        specifier: '@theme/StoplightView',
+      },
+    ]);
+    expect(aas3.variants).toEqual([
+      { id: 'redoc', label: 'Redoc' },
+      { id: 'scalar', label: 'Scalar' },
+    ]);
+    // 触发键自己也是默认规则：与成员那几把显式键一起按键名排；组名不是规则键。
+    expect(keysOf(table)).toEqual([
+      'aas3',
+      'oas3',
+      'redoc',
+      'scalar',
+      'stoplight',
+    ]);
+  });
+
+  it('成员的先后与贡献顺序、站点声明顺序无关：同一批调个位，表一字不差', () => {
+    const site = siteOf(undefined, []);
+
+    expect(buildRuleTable(site, threeRenderers()).entries).toEqual(
+      buildRuleTable(site, threeRenderers().toReversed()).entries,
+    );
+  });
+
+  it('组里只有一个成员也合成：没有标签栏，写 spec 地址就能直接命中', () => {
+    const table = buildRuleTable(siteOf(undefined, []), [
+      apiOf('pkg-scalar', 'scalar', '@theme/ScalarView', 'Scalar'),
+    ]);
+
+    expect(triggerEntryOf(table, 'oas3').variants).toEqual([
+      { id: 'scalar', label: 'Scalar' },
+    ]);
+    expect(triggerEntryOf(table, 'aas3').variants).toEqual([
+      { id: 'scalar', label: 'Scalar' },
+    ]);
+  });
+
+  it('站点写字符串引用 `oas3`：把那条触发规则提到那个位置，内容照取、不留提示', () => {
+    const table = buildRuleTable(
+      siteOf([compOf('own', '@theme/Own')], [ruleOf('own', 'own'), 'oas3']),
+      threeRenderers(),
+    );
+
+    expect(keysOf(table)).toEqual([
+      'own',
+      'oas3',
+      'aas3',
+      'redoc',
+      'scalar',
+      'stoplight',
+    ]);
+    expect(triggerEntryOf(table, 'oas3').variants).toHaveLength(3);
+    expect(table.notices).toEqual([]);
+  });
+
+  it('站点写完整规则覆盖 `oas3`：那一把不再合成，另一把触发键照常', () => {
+    const table = buildRuleTable(
+      siteOf(
+        [compOf('site-api', '@theme/SiteApi')],
+        [{ key: 'oas3', component: 'site-api', render: 'iframe' }],
+      ),
+      threeRenderers(),
+    );
+    const entry = table.entries[0]!;
+
+    expect(entry.key).toBe('oas3');
+    expect(entry.variants).toBeUndefined();
+    expect(entry.specifier).toBe('@theme/SiteApi');
+    // `aas3` 那条组规则与成员自己的三把键还在。
+    expect(keysOf(table)).toEqual([
+      'oas3',
+      'aas3',
+      'redoc',
+      'scalar',
+      'stoplight',
+    ]);
+    expect(triggerEntryOf(table, 'aas3').variants).toHaveLength(2);
+  });
+
+  it('站点 `enabled: false` 关掉 `oas3`：那一把不出现，`aas3` 与成员自己的键照常', () => {
+    const table = buildRuleTable(
+      siteOf(undefined, [{ key: 'oas3', enabled: false }]),
+      threeRenderers(),
+    );
+
+    expect(keysOf(table)).toEqual(['aas3', 'redoc', 'scalar', 'stoplight']);
+    expect(table.notices).toEqual([]);
+  });
+
+  it('触发键与某条默认规则的键撞了：红，点明两边', () => {
+    expect(() =>
+      buildRuleTable(siteOf(undefined, []), [
+        ...threeRenderers(),
+        pkgOf('pkg-explicit', 'explicit', '@theme/Explicit', 'oas3'),
+      ]),
+    ).toThrow(/触发键「oas3」（组「api」）和 pkg-explicit 抢同一把键/u);
+  });
+
+  it('两组声明同一把触发键：红，点明两组', () => {
+    const otherGroup = columnOf('pkg-other', {
+      components: [
+        {
+          id: 'other',
+          component: '@theme/Other',
+          group: 'other',
+          label: 'Other',
+          triggers: ['oas3'],
+        },
+      ],
+      rules: [],
+    });
+
+    expect(() =>
+      buildRuleTable(siteOf(undefined, []), [...threeRenderers(), otherGroup]),
+    ).toThrow(/触发键「oas3」（组「other」）和 组「api」 抢同一把键/u);
+  });
+
+  it('站点登记里的 group 同样算：组员不必都来自包，也各按自己的触发键进标签页', () => {
+    const site = normalizeSiteColumn(
+      [
+        {
+          id: 'site/renderer',
+          component: '@theme/SiteRenderer',
+          group: 'api',
+          label: 'Site',
+          triggers: ['aas3'],
+        } as unknown as { id: string; component: string },
+      ],
+      [],
+    );
+    const table = buildRuleTable(site, [
+      apiOf('pkg-redoc', 'redoc', '@theme/RedocView', 'Redoc'),
+    ]);
+
+    expect(triggerEntryOf(table, 'aas3').variants).toEqual([
+      { id: 'redoc', label: 'Redoc' },
+      { id: 'site/renderer', label: 'Site' },
+    ]);
+    expect(triggerEntryOf(table, 'oas3').variants).toEqual([
+      { id: 'redoc', label: 'Redoc' },
+    ]);
   });
 });
 

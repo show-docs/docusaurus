@@ -40,6 +40,19 @@ const themesHrefs = fs
   .map((entry) => `/themes/${entry.name}/`);
 
 /**
+卡片上那行说明取自本包 package.json 的 `description`（`sidebars.mts` 读的就是这一格）。
+这里读的是**同一份文件**，不在这里再抄一遍字面量：描述一改，两处一起变。
+*/
+const stoplightDescription: string = (
+  JSON.parse(
+    fs.readFileSync(
+      path.join(repoRoot, 'packages/theme-stoplight/package.json'),
+      'utf8',
+    ),
+  ) as { description: string }
+).description;
+
+/**
 主页正文里那张卡片列表：官方 `@theme/DocCardList` 自己渲染的那些卡片（`theme-doc-card-container`）。
 那条四层链（`ChainDemo`）不在这一页上，所以这里按卡片本身取，不按链的外壳取。
 给 `href` 时取的是**那张卡自己**（卡片就是那个 `<a>`），不是它里面的东西。
@@ -61,6 +74,7 @@ Then('卡片列表一格一个包都有卡片，指向各包自己的顶层页',
       `主页该有一张指向 ${href} 的卡片`,
     ).toBeVisible();
   }
+
   // 总数也钉住：多一张少一张都红。头那一张是主页自己 —— 内容根的 `README` 就排在这份根级
   // 清单的头一格，`sidebars.mts` 里写得很明白。
   await expect(
@@ -70,13 +84,9 @@ Then('卡片列表一格一个包都有卡片，指向各包自己的顶层页',
 });
 
 // 卡片上那行说明取自本包 package.json 的 `description`（`sidebars.mts` 读的就是这一格）。
-// 这句话改了那个包的 description 就要跟着改，两处是同一件事的两个写法，不是两份独立的判据。
+// 那句话的产地在上面那一格，这里只核「渲染出来的是不是同一句」。
 Then('卡片上那行说明取自本包 package.json 的 description', async ({ page }) => {
-  await expect(
-    page.getByText(
-      'Md 的 frontmatter 写 stoplight: true（spec 地址由 oas3: / aas3: 给）时把该页正文换成 Stoplight Elements 渲染的 OpenAPI 文档',
-    ),
-  ).toBeVisible();
+  await expect(page.getByText(stoplightDescription)).toBeVisible();
 });
 
 // 点的是卡片本身：`getByRole('link', …)` 在同屏上会有三处命中（侧边栏、卡片、正文里的链接），
@@ -127,6 +137,7 @@ Then(
         `/themes/ 该有一张指向 ${href} 的卡片`,
       ).toBeVisible();
     }
+
     // 总数同样钉住：头那一张是这一页自己（内容根的 README 排在这份根级清单的头一格）。
     await expect(
       page.locator('a.theme-doc-card-container'),

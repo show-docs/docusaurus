@@ -39,14 +39,17 @@
 
 import type { AllContent } from '@docusaurus/types';
 
-import type { ComponentPageContent } from '../types/component-page.ts';
+import type {
+  ComponentPageContent,
+  ComponentPageVariant,
+} from '../types/component-page.ts';
 
-import {
-  normalizeContribution,
-  type NormalizedComponent,
-  type NormalizedContribution,
-  type NormalizedRule,
-  type SiteRuleItem,
+import { normalizeContribution } from './config.mts';
+import type {
+  NormalizedComponent,
+  NormalizedContribution,
+  NormalizedRule,
+  SiteRuleItem,
 } from './config.mts';
 
 /**
@@ -61,10 +64,27 @@ export type ContributedColumn = NormalizedContribution & {
   from: string;
 };
 
+/** 组规则里的一个成员：页面那一侧只需要 `id` / `label`，框内那一侧还要按说明符 import。 */
+type TableVariant = ComponentPageVariant & { specifier: string };
+
 /** 最终表里的一条：一条补明缺省的规则，加上它那个组件真正落在哪份模块上。 */
 export type TableEntry = NormalizedRule & {
   /** 写进生成模块那条 `import` 的说明符，来自登记表里同名的那一条。 */
   specifier: string;
+  /**
+  组规则才有：那一组的每个成员连同说明符。页面那一份只铺 `id` / `label`，框内那一份按
+  这里的说明符逐个 `import` —— 切换时每个渲染器的代码都只在框里那份文档里。
+  */
+  variantSpecifiers?: readonly TableVariant[];
+};
+
+/** 表里一条默认规则的来源。`group` 那一种由组件登记自动合成，不是哪个包交出的规则。 */
+type DefaultRule = {
+  rule: NormalizedRule;
+  /** 交出的那一方（提示里点名用）；组规则用「组「…」」这种说法。 */
+  froms: string[];
+  /** 组规则才有：成员连同说明符。 */
+  variants?: readonly TableVariant[];
 };
 
 /** 合起来的那份表，与「发生过覆写／关掉」的那些提示。 */
@@ -142,15 +162,24 @@ export function collectContributions(
   return contributed;
 }
 
-/** 全站那张登记表：登记名 → 说明符与出处。重名当场红，列出撞的两方。 */
+/** 全站登记表里的一个值：说明符、谁交的，以及它可选的那组可切换渲染器身份。 */
+type RegisteredComponent = {
+  specifier: string;
+  from: string;
+  group?: string;
+  label?: string;
+  triggers?: readonly string[];
+};
+
+/** 全站那张登记表：登记名 → 说明符、出处与可选的组身份。重名当场红，列出撞的两方。 */
 function componentRegistry(
   site: readonly NormalizedComponent[],
   contributed: readonly ContributedColumn[],
-): Map<string, { specifier: string; from: string }> {
-  const registry = new Map<string, { specifier: string; from: string }>();
+): Map<string, RegisteredComponent> {
+  const registry = new Map<string, RegisteredComponent>();
 
   const declare = (
-    { id, specifier }: NormalizedComponent,
+    { id, specifier, group, label, triggers }: NormalizedComponent,
     from: string,
   ): void => {
     const owner = registry.get(id);
@@ -161,7 +190,11 @@ function componentRegistry(
       );
     }
 
-    registry.set(id, { specifier, from });
+    registry.set(id, {
+      specifier,
+      from,
+      ...(group !== undefined && { group, label, triggers }),
+    });
   };
 
   for (const component of site) {
@@ -192,8 +225,8 @@ function componentRegistry(
 function defaultRules(
   contributed: readonly ContributedColumn[],
   taken: ReadonlySet<string>,
-): Map<string, { rule: NormalizedRule; froms: string[] }> {
-  const defaults = new Map<string, { rule: NormalizedRule; froms: string[] }>();
+): Map<string, DefaultRule> {
+  const defaults = new Map<string, DefaultRule>();
 
   for (const { from, rules } of contributed) {
     for (const rule of rules) {
@@ -217,6 +250,128 @@ function defaultRules(
   return defaults;
 }
 
+/** 键名的固定字符串顺序（不跟 locale、枚举序或装载序）。 */
+function compareText(left: string, right: string): number {
+  // 三项结果都由两次数值比较给出，没有分支：`left` 与 `right` 相等时两边都是 0。
+  return Number(left > right) - Number(left < right);
+}
+
+/** 组规则成员按登记名的固定字符串顺序排，第一条就是默认渲染器。 */
+function compareById(left: { id: string }, right: { id: string }): number {
+  return compareText(left.id, right.id);
+}
+
+/**
+由组件登记里的 `group` 自动合成的那几条默认规则：**每把触发键一条**，成员按**登记名**排序。
+
+这一格是「免配置切换」的全部：装了三个都写 `group: 'api'` 的渲染器包，页面只要写 `oas3:`
+或 `aas3:`（具体哪几把由各包的 `triggers` 声明），本层就合成一把同名规则（判法 `value`、
+只读 frontmatter），命中后由页面那一侧渲染标签页。站点配置里不必列一遍成员，也不必额外写
+一个开关键。
+
+每个成员只进它声明了的那把触发键的那一组标签页：例如 Stoplight 只接 `oas3`，AsyncAPI 页
+（`aas3:`）的标签页里就没有它。某个触发键下只有一个成员时不出现标签页，直接渲染它。
+
+固定按登记名排序（不跟插件声明、`allContent` 枚举或异步完成顺序漂），第一条就是默认渲染器；
+触发键本身也按固定字符串顺序合成。站点把某把触发键写成完整规则或关掉（`taken`）时，那一把
+不再合成 —— 它已经由站点作主，和包交出的默认规则被站点接手时同一口径；组里其余触发键照常。
+*/
+function addGroupRules(
+  registry: Map<string, RegisteredComponent>,
+  taken: ReadonlySet<string>,
+  defaults: Map<string, DefaultRule>,
+): void {
+  type GroupMember = {
+    id: string;
+    label: string;
+    specifier: string;
+    triggers: readonly string[];
+  };
+
+  /** 配置期把 `group` / `label` / `triggers` 当一组校验，有 `group` 就必有另两格；这里只做类型收窄。 */
+  type GroupedComponent = RegisteredComponent & {
+    group: string;
+    label: string;
+    triggers: readonly string[];
+  };
+
+  const groups = new Map<string, GroupMember[]>();
+
+  for (const [id, component] of registry) {
+    if (component.group === undefined) {
+      continue;
+    }
+
+    const grouped = component as GroupedComponent;
+    const members = groups.get(grouped.group) ?? [];
+
+    members.push({
+      id,
+      label: grouped.label,
+      specifier: grouped.specifier,
+      triggers: grouped.triggers,
+    });
+    groups.set(grouped.group, members);
+  }
+
+  for (const [group, members] of groups) {
+    /** 这把触发键 → 声明接这把键的成员（同一成员只记一次，成员自己的列出配置期已去重）。 */
+    const byTrigger = new Map<string, Map<string, GroupMember>>();
+
+    for (const member of members) {
+      for (const trigger of member.triggers) {
+        const triggerMembers = byTrigger.get(trigger) ?? new Map();
+
+        triggerMembers.set(member.id, member);
+        byTrigger.set(trigger, triggerMembers);
+      }
+    }
+
+    for (const trigger of byTrigger.keys().toArray().toSorted(compareText)) {
+      if (taken.has(trigger)) {
+        continue;
+      }
+
+      const owner = defaults.get(trigger);
+
+      if (owner !== undefined) {
+        throw new Error(
+          `theme-component-page 的触发键「${trigger}」（组「${group}」）和 ${owner.froms.join(
+            ' 和 ',
+          )} 抢同一把键；同一把键只能触发一组渲染器。给其中一组换一把触发键，或让站点显式接管这把键（写一条完整规则或 \`enabled: false\`）。`,
+        );
+      }
+
+      const sorted = byTrigger
+        .get(trigger)!
+        .values()
+        .toArray()
+        .toSorted(compareById);
+      const variants = sorted.map(({ id, label, specifier }) => ({
+        id,
+        label,
+        specifier,
+      }));
+      const first = sorted[0]!;
+
+      defaults.set(trigger, {
+        rule: {
+          key: trigger,
+          component: first.id,
+          id: first.id,
+          match: 'value',
+          source: 'frontMatter',
+          render: 'iframe',
+          props: undefined,
+          variants: variants.map(({ id, label }) => ({ id, label })),
+        },
+        froms: [`组「${group}」`],
+        variants,
+      });
+    }
+  }
+}
+
 /**
 按 `id` 取那条登记，并把「查不到」说成一句能改的话。
 
@@ -226,18 +381,23 @@ function defaultRules(
 function specifierOf(
   rule: NormalizedRule,
   ruleFrom: string,
-  registry: Map<string, { specifier: string; from: string }>,
+  registry: Map<string, RegisteredComponent>,
+  variants?: readonly TableVariant[],
 ): TableEntry {
   const component = registry.get(rule.id);
 
   if (component === undefined) {
     throw new Error(
       `theme-component-page 的键「${rule.key}」那条规则（${ruleFrom}）引用了组件登记名「${rule.id}」，但全站没有这一条登记：` +
-        `规则的 \`component\` 那一格写的是 \`components[].id\`，不是模块说明符。要么让某个包（或站点自己的 \`components\`）登记它，要么改成已有的那一个。`,
+        '规则的 `component` 那一格写的是 `components[].id`，不是模块说明符。要么让某个包（或站点自己的 `components`）登记它，要么改成已有的那一个。',
     );
   }
 
-  return { ...rule, specifier: component.specifier };
+  return {
+    ...rule,
+    specifier: component.specifier,
+    ...(variants !== undefined && { variantSpecifiers: variants }),
+  };
 }
 
 /**
@@ -287,6 +447,11 @@ export function buildRuleTable(
   }
 
   const defaults = defaultRules(contributed, taken);
+
+  // 组件登记里声明了 `group` 的那几组，按成员各自声明的 `triggers` 每把键合成一条默认规则。
+  // 页面写 `oas3:` / `aas3:` 就靠这些规则命中 —— 站点配置里不必列成员，也不必写开关键（「免配置」那一格）。
+  addGroupRules(registry, taken, defaults);
+
   const notices: string[] = [];
   const entries: TableEntry[] = [];
   /** 这把键已经在站点那一列里处理过（引用、覆写、禁用都算），不再追加默认规则。 */
@@ -303,7 +468,6 @@ export function buildRuleTable(
       }
 
       handled.add(item.key);
-
       continue;
     }
 
@@ -316,9 +480,15 @@ export function buildRuleTable(
         );
       }
 
-      entries.push(specifierOf(owner.rule, owner.froms.join(' 和 '), registry));
+      entries.push(
+        specifierOf(
+          owner.rule,
+          owner.froms.join(' 和 '),
+          registry,
+          owner.variants,
+        ),
+      );
       handled.add(item.key);
-
       continue;
     }
 
@@ -340,8 +510,8 @@ export function buildRuleTable(
     .toArray()
     .toSorted((a, b) => byKey(a.rule, b.rule));
 
-  for (const { rule, froms } of untouched) {
-    entries.push(specifierOf(rule, froms.join(' 和 '), registry));
+  for (const { rule, froms, variants } of untouched) {
+    entries.push(specifierOf(rule, froms.join(' 和 '), registry, variants));
   }
 
   return { entries, notices };

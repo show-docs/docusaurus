@@ -35,6 +35,7 @@ const firstRule = (
   items: ReturnType<typeof normalizeSiteRules>,
 ): Extract<(typeof items)[number], { kind: 'rule' }>['rule'] => {
   const [item] = items;
+
   if (item?.kind !== 'rule') {
     throw new TypeError(
       `那一条该是规则臂，拿到的是「${String(item?.kind)}」臂`,
@@ -245,6 +246,13 @@ describe('normalizeSiteRules：每一种写歪都点名到那一格', () => {
     ).toHaveLength(1);
   });
 
+  it('规则里手写 variants：红，那一格由组件登记的 group 合成', () => {
+    red(
+      [{ ...rule, variants: [{ id: 'a', label: 'A' }] }],
+      /rules\[0\] 写了 `variants`：那一格由本层按组件登记里的 `group` \/ `triggers` 自动合成/u,
+    );
+  });
+
   it('match 只认那四种判法', () => {
     red(
       [{ ...rule, match: 42 }],
@@ -420,6 +428,102 @@ describe('normalizeSiteColumn 的 components 那一格：登记名 + 说明符',
     ).toEqual([{ id: 'site/report', specifier: '@theme/ReportPage' }]);
   });
 
+  it('写了组、标签与触发键：一起带走（组规则靠它们合成）', () => {
+    expect(
+      column([
+        {
+          id: 'scalar',
+          component: '@theme/ScalarView',
+          group: 'api',
+          label: 'Scalar',
+          triggers: ['oas3', 'aas3'],
+        },
+      ]),
+    ).toEqual([
+      {
+        id: 'scalar',
+        specifier: '@theme/ScalarView',
+        group: 'api',
+        label: 'Scalar',
+        triggers: ['oas3', 'aas3'],
+      },
+    ]);
+  });
+
+  it('`group` / `label` / `triggers` 是一组：写歪哪一格都红', () => {
+    expect(() =>
+      column([{ id: 'a', component: '@theme/A', label: 'A' }]),
+    ).toThrow(/站点配置\.components\[0\]\.label 写了，但同一条没有 `group`/u);
+    expect(() =>
+      column([{ id: 'a', component: '@theme/A', triggers: ['oas3'] }]),
+    ).toThrow(
+      /站点配置\.components\[0\]\.triggers 写了，但同一条没有 `group`/u,
+    );
+    expect(() =>
+      column([{ id: 'a', component: '@theme/A', group: 'api' }]),
+    ).toThrow(
+      /站点配置\.components\[0\]\.label 要一个字符串，拿到的是 undefined/u,
+    );
+    expect(() =>
+      column([{ id: 'a', component: '@theme/A', group: 'api', label: 'A' }]),
+    ).toThrow(
+      /站点配置\.components\[0\]\.triggers 要一个非空数组，拿到的是 undefined/u,
+    );
+  });
+
+  it('触发键会成为规则键：两组保留名同样挡，空数组与重复也红', () => {
+    expect(() =>
+      column([
+        {
+          id: 'a',
+          component: '@theme/A',
+          group: 'api',
+          label: 'A',
+          triggers: ['title'],
+        },
+      ]),
+    ).toThrow(
+      /站点配置\.components\[0\]\.triggers\[0\]「title」是官方文档页 frontmatter 的那一组键名之一/u,
+    );
+    expect(() =>
+      column([
+        {
+          id: 'a',
+          component: '@theme/A',
+          group: 'api',
+          label: 'A',
+          triggers: ['metadata'],
+        },
+      ]),
+    ).toThrow(
+      /站点配置\.components\[0\]\.triggers\[0\]「metadata」是 Docusaurus 给每份 MDX 模块注入的导出名之一/u,
+    );
+    expect(() =>
+      column([
+        {
+          id: 'a',
+          component: '@theme/A',
+          group: 'api',
+          label: 'A',
+          triggers: [],
+        },
+      ]),
+    ).toThrow(/站点配置\.components\[0\]\.triggers 不能是空数组/u);
+    expect(() =>
+      column([
+        {
+          id: 'a',
+          component: '@theme/A',
+          group: 'api',
+          label: 'A',
+          triggers: ['oas3', 'oas3'],
+        },
+      ]),
+    ).toThrow(
+      /站点配置\.components\[0\]\.triggers\[1\]「oas3」和同一条里前面某一把触发键撞了/u,
+    );
+  });
+
   it('id 与 component 各要一个非空串，同一列里登记名不能重复', () => {
     expect(() => column([{}])).toThrow(
       /站点配置\.components\[0\]\.id 要一个字符串，拿到的是 undefined/,
@@ -560,6 +664,7 @@ describe('normalizeContribution：包交回的那两列按同一条校验', () =
 describe('保留键名单与装的这份 Docusaurus 对齐', () => {
   it('schema 里的每一把官方键名都在名单里，名单里也没有多余的那一把', () => {
     const require = createRequire(import.meta.url);
+
     const { DocFrontMatterSchema } =
       require('@docusaurus/plugin-content-docs/lib/frontMatter.js') as {
         DocFrontMatterSchema: {

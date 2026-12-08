@@ -16,15 +16,20 @@
 这一包只管**机制**：它不认得任何具体页面、也不 import 任何主题包。今天有七条层把「整页换掉」
 交给本层，各在自己的 `loadContent()` 里交回自己那一格：
 
-| 交来的键     | 判法      | 落点     | 组件（各自包里的 `theme/`）                           |
-| ------------ | --------- | -------- | ----------------------------------------------------- |
-| `scalar:`    | `boolean` | `iframe` | `@theme/ScalarView`                                   |
-| `redoc:`     | `boolean` | `iframe` | `@theme/RedocView`                                    |
-| `stoplight:` | `boolean` | `iframe` | `@theme/StoplightView`                                |
-| `iframe:`    | `value`   | `page`   | `@theme/ExternalFrame`（`theme-iframe` 嵌外站那个框） |
-| `markmap:`   | `options` | `page`   | `@theme/MarkmapPage`                                  |
-| `dbml_json`  | `any`     | `page`   | `@theme/ErdPage`                                      |
-| `diff:`      | `any`     | `page`   | `@theme/DiffPage`                                     |
+| 交来的键     | 判法      | 落点     | 组（`group`） | 触发键（`triggers`） | 组件（各自包里的 `theme/`）                           |
+| ------------ | --------- | -------- | ------------- | -------------------- | ----------------------------------------------------- |
+| `scalar:`    | `boolean` | `iframe` | `api`         | `oas3` / `aas3`      | `@theme/ScalarView`                                   |
+| `redoc:`     | `boolean` | `iframe` | `api`         | `oas3` / `aas3`      | `@theme/RedocView`                                    |
+| `stoplight:` | `boolean` | `iframe` | `api`         | `oas3`               | `@theme/StoplightView`                                |
+| `iframe:`    | `value`   | `page`   | ——            | ——                   | `@theme/ExternalFrame`（`theme-iframe` 嵌外站那个框） |
+| `markmap:`   | `options` | `page`   | ——            | ——                   | `@theme/MarkmapPage`                                  |
+| `dbml_json`  | `any`     | `page`   | ——            | ——                   | `@theme/ErdPage`                                      |
+| `diff:`      | `any`     | `page`   | ——            | ——                   | `@theme/DiffPage`                                     |
+
+「组」与「触发键」那两列不属于规则，而是组件登记上的 `group` / `triggers`：三条 API 渲染器
+写同一个组名与各自接得住的键，本层就按每把触发键合成一条默认规则，页面写 `oas3:` 或 `aas3:`
+（spec 地址）就能在它们之间切换（见下面「一组渲染器」）。`scalar:` / `redoc:` / `stoplight:`
+那三条仍然是显式选择某一个渲染器的键，站点把它们排在触发规则之前时不带标签页。
 
 判键、合成那张表、`DocItem` 那个套壳、同源框与握手、框内那条路由因此只有这一份实现。
 `iframe:` 那一把键在 `theme-iframe`，本层不依赖它 —— **卸载它，三条 API 层与它们的
@@ -275,6 +280,55 @@ export default {
   命中就递归；配置期直接红。
 - 站点配置里两格一个字没写也行：那是两张空表，包交出的条目照样生效。
 
+### 一组渲染器：页面只写 spec 地址，站点不列成员
+
+几个包想在同一个页面上切换（比如 Scalar / Redoc / Stoplight 渲染同一份 OpenAPI），不用站点
+配置去点名「有哪几个」：**组件登记**多写三格即可。
+
+```ts
+// 每个渲染器包自己的 loadContent()
+export function loadContent() {
+  return {
+    componentPage: {
+      components: [
+        {
+          id: 'scalar',
+          component: '@theme/ScalarView',
+          group: 'api',
+          label: 'Scalar',
+          triggers: ['oas3', 'aas3']
+        }
+      ],
+      rules: [{ key: 'scalar', component: 'scalar', render: 'iframe' }]
+    }
+  };
+}
+```
+
+- `group`：这一格参与哪一组可切换渲染器；`label`：标签页上的名字；`triggers`：这一格接得住
+  哪几把 frontmatter 键。三格是一组，缺一个会在配置期红。组名本身不是 frontmatter 键，真正
+  成为规则键的是 `triggers` 里那几把，所以它们和 `rules[].key` 走同一道保留名判据。
+- 本层按键触发**每把键合成一条默认规则**：键名 = 那把触发键，判法 `value`（要一串非空文本），
+  只读 frontmatter，落点 `iframe`。页面只要写 `oas3: /openapi.yaml`，顶上就出现一组标签页，
+  框里按选中的那个登记名渲染。站点 `rules` 里不必出现 `oas3` / `aas3`。
+- 某个触发键下有哪些成员，看谁在 `triggers` 里声明了它：`oas3` 页三条都在；`aas3` 页没有
+  Stoplight（它只接 OpenAPI）。装了哪个渲染器包，对应触发键的标签页里就有哪个。
+- 成员按**登记名**的固定字符串顺序排（`redoc` < `scalar` < `stoplight`），第一条是默认渲染器；
+  不读插件声明顺序、`allContent` 键序或异步完成顺序。某把触发键下只有一个成员时没有标签页，
+  直接渲染它。
+- 合成的触发规则和其他默认规则一样排在站点那一列之后；站点写 `'oas3'`（引用它）、写一条完整
+  的 `oas3` 规则（覆写）或写 `{ key: 'oas3', enabled: false }`（关掉）都只影响这一把键，别的
+  触发键照常合成。
+- 换标签只换框里的登记名与 iframe 的 `key`，协议不变；每个渲染器自己的 `#` 段分开记，切走再
+  切回来还是原来那条接口（实现见 `components/component-variants.tsx`）。
+- 单独要某一个渲染器时，站点 `rules` 里把它自己的键（`scalar` / `redoc` / `stoplight`）排在
+  默认触发规则之前，页面再写 `scalar: true` 等；那一页只渲染它，没有标签页。`rules` 里不提前
+  时，写了 spec 地址的页面先命中触发规则 —— 那是「装了就自动」的代价。spec 地址仍由 `oas3:` /
+  `aas3:` 给。
+
+示例页：[OpenAPI 版](./docs/renderer-switch-demo.md) ·
+[AsyncAPI 版](./docs/renderer-switch-asyncapi-demo.md)。
+
 ## 层栈与代价
 
 本层提供 `theme/DocItem/index.tsx`，它是**唯一**判这张表的那一格：先向官方要
@@ -303,10 +357,15 @@ export default {
 某一条不是对象、`key` / `id` / `component` 缺或空、`key` 用了官方文档页 frontmatter 的那一组键名、
 `key` 用了 Docusaurus 给每份 MDX 模块注入的那五个导出名（`frontMatter` / `contentTitle` / `toc` /
 `metadata` / `assets`）、同一列里同一把键或同一个登记名出现两次、`components` 里的 `component`
-写成 `@theme/DocItem`（那正是本层自己）、`match` / `source` / `render` 写了名单以外的东西、
-`props` 不是普通对象、`props` 深处某格不是纯数据、包交出的那一条写了 `enabled`。
-这一族还有三条红在合成那一步：站点引用了一把没人交出的键、两个包抢同一把键、
-一条规则引用了没人登记过的组件。
+写成 `@theme/DocItem`（那正是本层自己）、`group` / `label` / `triggers` 三格没写齐（写组名时
+`label` 与至少一把触发键都要有，没写组名时那两格都不许写）、`triggers` 是空数组、一把触发键
+在同一个 `triggers` 里写了两遍、或触发键撞了上面那两组保留名、规则里手写 `variants`（那一格
+由触发键合成）、`match` / `source` / `render` 写了名单以外的东西、`props` 不是普通对象、
+`props` 深处某格不是纯数据、包交出的那一条
+写了 `enabled`。
+这一族还有几条红在合成那一步：站点引用了一把没人交出的键、两个包抢同一把键、
+一条规则引用了没人登记过的组件；触发键与某条默认规则的键撞了也红，两个组声明了同一把触发键
+（而站点没有显式接管它）同样红 —— 同一把键只能触发一组渲染器。
 
 `key` 那一格为什么挡整组：本层判的就是「这一页写了这把键」，而 `title`、`description`、`slug`、
 `sidebar_label`、`tags` 那些几乎每一页都写着，语义还归 Docusaurus 自己 —— 拿它们当键，
@@ -346,6 +405,10 @@ export default {
   四格的规矩写在[解析器包的维护者文档](../plugin-prev-layer-resolver/docs/internals.md) 的
   「基础设施链的规矩」一节。
 - [示例页](./docs/component-page-demo.md)：这一层命中时长什么样。
+- [多个渲染器切换示例（OpenAPI）](./docs/renderer-switch-demo.md)：只写 `oas3:`，在装着的几个
+  渲染器之间切。
+- [多个渲染器切换示例（AsyncAPI）](./docs/renderer-switch-asyncapi-demo.md)：只写 `aas3:`，
+  标签页里只有接得住 AsyncAPI 的成员。
 - [跨 iframe 协议](./docs/iframe-protocol.md)：那条通道的四条消息、握手顺序、可见状态与边界。
 - [维护者文档](./docs/internals.md)：两张表怎么变成浏览器读得到的组件、为什么非要生成两份文件、
   各处判据的实测根据，以及这一族为什么收成唯一分派器。

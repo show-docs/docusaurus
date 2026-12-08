@@ -30,7 +30,17 @@ export default function theme(): Plugin {
     loadContent() {
       return {
         componentPage: {
-          components: [{ id: 'redoc', component: '@theme/RedocView' }],
+          components: [
+            {
+              id: 'redoc',
+              component: '@theme/RedocView',
+              // 与另两条 API 渲染器同一组。`triggers` 是页面自动命中这一组的那几把键：
+              // 只写 `oas3:` / `aas3:`（不写 `redoc:`）就出现这组标签页，站点配置里不必再列成员。
+              group: 'api',
+              label: 'Redoc',
+              triggers: ['oas3', 'aas3'],
+            },
+          ],
           rules: [
             {
               key: 'redoc',

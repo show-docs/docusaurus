@@ -178,11 +178,13 @@ describe('plugin-lazy-compilation：开发期给客户端编译开 lazyCompilati
   /** 把 `NODE_ENV` 摆成用例要的那一格，跑完恢复。 */
   function withNodeEnv(value: string | undefined, run: () => void): void {
     const previous = process.env.NODE_ENV;
+
     if (value === undefined) {
       delete process.env.NODE_ENV;
     } else {
       process.env.NODE_ENV = value;
     }
+
     try {
       run();
     } finally {
@@ -203,6 +205,7 @@ describe('plugin-lazy-compilation：开发期给客户端编译开 lazyCompilati
   function withCommand(command: string, run: () => void): void {
     const previous = process.argv;
     process.argv = [...previous.slice(0, 2), command, ...previous.slice(3)];
+
     try {
       run();
     } finally {
@@ -252,6 +255,7 @@ describe('plugin-lazy-compilation：开发期给客户端编译开 lazyCompilati
     });
     // 本包不改动传进来的那份 config：要改的都从返回值交出去
     expect(config).toEqual({});
+
     return patch;
   };
 
@@ -323,6 +327,7 @@ describe('plugin-lazy-compilation：开发期给客户端编译开 lazyCompilati
       devServer: {
         setupMiddlewares: (middlewares: MiddlewareEntry[]) => {
           middlewares.unshift({ name: 'eval-source-map' });
+
           return middlewares;
         },
       },
@@ -792,6 +797,7 @@ describe('theme-viewer 入口', () => {
     expect(modules[1]).toBe(
       path.join(pkgDir('theme-viewer'), 'styles', 'viewer.css'),
     );
+
     for (const file of modules) {
       expect(existsSync(file), file).toBe(true);
     }
@@ -808,7 +814,15 @@ describe('theme-redoc 入口：worker_threads 给一个空模块', () => {
 
   it('loadContent：交出 `redoc` 那一格，框内取 @theme/RedocView', async () => {
     expect(await contributedOf(redocTheme())).toEqual({
-      components: [{ id: 'redoc', component: '@theme/RedocView' }],
+      components: [
+        {
+          id: 'redoc',
+          component: '@theme/RedocView',
+          group: 'api',
+          label: 'Redoc',
+          triggers: ['oas3', 'aas3'],
+        },
+      ],
       rules: [
         {
           key: 'redoc',
@@ -851,7 +865,15 @@ describe('theme-scalar 入口：把 Scalar 那份静态样式表摘出全站 css
 
   it('loadContent：交出 `scalar` 那一格，框内取 @theme/ScalarView', async () => {
     expect(await contributedOf(scalarTheme())).toEqual({
-      components: [{ id: 'scalar', component: '@theme/ScalarView' }],
+      components: [
+        {
+          id: 'scalar',
+          component: '@theme/ScalarView',
+          group: 'api',
+          label: 'Scalar',
+          triggers: ['oas3', 'aas3'],
+        },
+      ],
       rules: [
         {
           key: 'scalar',
@@ -924,7 +946,15 @@ describe('theme-stoplight 入口：样式表隔离 + 浏览器 bundle 补 Node �
 
   it('loadContent：交出 `stoplight` 那一格，框内取 @theme/StoplightView', async () => {
     expect(await contributedOf(stoplightTheme())).toEqual({
-      components: [{ id: 'stoplight', component: '@theme/StoplightView' }],
+      components: [
+        {
+          id: 'stoplight',
+          component: '@theme/StoplightView',
+          group: 'api',
+          label: 'Stoplight',
+          triggers: ['oas3'],
+        },
+      ],
       rules: [
         {
           key: 'stoplight',
@@ -951,6 +981,7 @@ describe('theme-stoplight 入口：样式表隔离 + 浏览器 bundle 补 Node �
     expect(
       Object.keys(fallback).toSorted((a, b) => a.localeCompare(b)),
     ).toEqual(['buffer', 'process', 'url']);
+
     for (const file of Object.values(fallback)) {
       expect(existsSync(String(file)), String(file)).toBe(true);
     }

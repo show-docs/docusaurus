@@ -34,6 +34,8 @@ import（`"@show-docs/docusaurus-theme-component-page": "workspace:^"`，一句�
 | `src/frame-route.ts`                 | ✅ `src/` → `dist/` | 路由名 `__component-frame` 与 `componentFrameRoutePath(baseUrl)`；配置期（`src/index.mts` 注册路由）与浏览器期共用的唯一一处                                      |
 | `components/component-frame.tsx`     | ❌ 站点编译         | 外层那一个 `<iframe>`：算地址、拼数据、跑握手、把「数据送不进去」那句摆出来                                                                                       |
 | `components/component-frame.css`     | ❌ 站点编译         | 外层那一格的尺寸，加两条整幅让位（正文容器去内边距、收掉页脚）                                                                                                    |
+| `components/component-variants.tsx`  | ❌ 站点编译         | 组规则的标签页外壳：同一页切换几个渲染器，每个成员还是上面那个框；每个成员的 `#` 段分开记                                                                         |
+| `components/component-variants.css`  | ❌ 站点编译         | 组规则那一格的高度分配：标签栏定高、框占满余下那一屏                                                                                                              |
 | `theme/ComponentFramePage/index.tsx` | ❌ 站点编译         | 框内那一份独立文档：按登记名查组件、四种看得见的状态（未拿到数据 / 查不到 / 装载中 / 组件自己抛）                                                                 |
 | `theme/DocItem/index.tsx`            | ❌ 站点编译         | 判表那一步：命中就把整个 `DocItem` 换成规则里那个组件，`render: 'page'` 直接铺、`render: 'iframe'` 换成上面那个框                                                 |
 | `lib/isolate-renderer-css.ts`        | ❌ 配置期           | 构建期把一张渲染器样式表从全站 bundle 里摘出来当独立文件发（`theme-scalar` 与 `theme-stoplight` 各调一次）                                                        |
@@ -44,7 +46,7 @@ import（`"@show-docs/docusaurus-theme-component-page": "workspace:^"`，一句�
 是那条框内路由**不是文档页**：它由本层插件在 `allContentLoaded` 里经 `actions.addRoute` 注册
 （`src/index.mts`），产物是 `build/__component-frame/index.html`。
 
-## 规则表：四把键、两把 spec 键、一份先后
+## 规则表：显式键、触发键、一份先后
 
 一张表有两个来源，在配置期合成（`src/contribute.mts`）：
 
@@ -56,6 +58,14 @@ import（`"@show-docs/docusaurus-theme-component-page": "workspace:^"`，一句�
 没被站点那一列提过的默认规则，按**键名的固定字符串顺序**接在后面 —— 与各包在 `plugins` 里的声明先后、
 `allContent` 的枚举次序、异步完成的次序都无关。第一条命中的赢；同一页写中几把键时，开发模式会告警说
 后面那几把轮不到。
+
+**组规则**是默认规则里的另一条来源：组件登记写了同一个 `group` 的几个渲染器，各自用
+`triggers` 声明它接得住哪几把 frontmatter 键；本层按**每把触发键**合成一条 `key: 触发键`
+的规则（判法 `value`、只读 frontmatter、落点 `iframe`），成员只取声明了这把键的那些。
+页面写 `oas3: /openapi.yaml` 就命中它，`DocItem` 换成
+`components/component-variants` 那一格（一排标签页 + 当前选中的 `component-frame`），不必在
+站点配置里列成员。合成只改「表里多几条默认规则」，四条消息与握手一个字都不改：换标签就是换框里
+的登记名。
 
 三种臂（`{ key, component, match, source, render, props }`，逐格判据在 `src/config.mts`）：
 
@@ -69,14 +79,19 @@ import（`"@show-docs/docusaurus-theme-component-page": "workspace:^"`，一句�
 `export const …` 落在后一处）。四种判法（`boolean` / `value` / `options` / `any`）与两处读取由表里
 那条规则自己声明，本层不认识任何一把业务键。
 
-三条 API 层的键是布尔（`scalar: true` 只说「这一层接这一页」），**渲染哪份文档**另有两把 spec 键给
-（`oas3:` 摆 OpenAPI、`aas3:` 摆 AsyncAPI 3），取第一把非空的。键名与先后由各层自己传给共用那份读法
-（`lib/frontmatter-values.ts`），三条层传的是同一串、`oas3:` 在前，所以两把都写时 `oas3:` 赢。
-这一层不判断那个地址指向哪份文档 ——
-判据在渲染器那边（按文档根上那个 `openapi` / `asyncapi` 字段分派）。两把 spec 键同时写通常是手误，
-按先后取第一把并告警。「用哪一层渲染」与「渲染哪份文档」是两件事：写了布尔键却没给 spec 地址，
-这一页仍然换成框，框里摆的是那句「这一页没给 X 要渲染的文档」的说明，不是渲染器，也不是空白
-（夹具页 `/theme-redoc/docs/redoc-no-spec` 等三条，e2e 钉的就是这一格）。
+三条 API 层的触发键是 `oas3` / `aas3`（`match: 'value'`）：页面上那串地址既是命中值，也随
+`frontMatter` 一起送进框里。`oas3:` 摆 OpenAPI、`aas3:` 摆 AsyncAPI 3，各是一把键、各自合成
+一条规则。两把都写通常是手误：两条触发规则按默认规则的字符串顺序排（`aas3` < `oas3`），先命中
+`aas3` 那条；送进框里的整份 frontmatter 再由渲染器取地址（`oas3:` 优先），所以实际渲染的是
+OpenAPI 那一份，开发期也会告警。这一层不判断那个地址指向哪份文档 —— 判据在渲染器那边（按文档根上
+那个 `openapi` / `asyncapi` 字段分派）。
+
+显式选择某一个渲染器仍可写它自己的布尔键（`scalar: true` / `redoc: true` /
+`stoplight: true`）：站点 `rules` 里把某一把显式键排在默认触发规则之前时，那一页只渲染那个
+渲染器、没有标签栏；渲染哪份文档仍由 spec 触发键给（取第一把非空的，`oas3:` 在前）。站点
+不把显式键提前时，写了 spec 地址的页面先命中触发规则 —— 那是「装了就自动」的代价。写了显式
+布尔键却没给 spec 地址，这一页仍然换成框，框里摆的是那句「这一页没给 X 要渲染的文档」的说明，
+不是渲染器，也不是空白（夹具页 `/theme-redoc/docs/redoc-no-spec` 等三条，e2e 钉的就是这一格）。
 
 `iframe:` 那一把在本层之外：它是 `theme-iframe` 交回的组件与规则（`match: 'value'`，值就是框要渲染的
 那份页面），嵌的是**外部站点**、跨源，没有这条消息通道。本层不认识它，也不认识 `scalar` / `redoc` /

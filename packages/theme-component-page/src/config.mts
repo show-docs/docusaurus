@@ -18,7 +18,7 @@ import type {
   ComponentPageSource,
 } from '../types/component-page.ts';
 
-/** 登记表里一条经过校验的样子：一个登记名 + 它那个组件说明符。 */
+/** 登记表里一条经过校验的样子：一个登记名 + 它那个组件说明符，可选的组与标签。 */
 export type NormalizedComponent = {
   id: string;
   /**
@@ -26,6 +26,12 @@ export type NormalizedComponent = {
   判据是 webpack 的别名表认不认它（不是本层认不认）。
   */
   specifier: string;
+  /** 这一格参与哪一组可切换渲染器；缺席表示它自己一条规则，不参与标签页。 */
+  group?: string;
+  /** 那一组标签页上的名字；有 `group` 就必有它。 */
+  label?: string;
+  /** 这一格在那个组里接哪几把触发键；有 `group` 就至少有一把。 */
+  triggers?: readonly string[];
 };
 
 /** 规则表里一条经过校验、三格缺省都补明的样子。 */
@@ -337,19 +343,24 @@ function normalizeEnum<T extends string>(
   return value as T;
 }
 
-/** 一把键能不能当规则用：官方 frontmatter 名与构建注入的导出名都挡在配置期。 */
-function requireRuleKey(value: unknown, where: string): string {
-  const key = requireString(value, 'key', where);
+/**
+一把键能不能当规则用：官方 frontmatter 名与构建注入的导出名都挡在配置期。
+
+`field` 只为报错文案：组件登记里的 `group` 会成为一把自动规则的键，所以走同一条判据，
+但错误要指到 `components[0].group`，不是指到一条不存在的 `rules[0].key`。
+*/
+function requireRuleKey(value: unknown, where: string, field = 'key'): string {
+  const key = requireString(value, field, where);
 
   if (reservedKeySet.has(key)) {
     throw new Error(
-      `theme-component-page 的 ${where}.key「${key}」是官方文档页 frontmatter 的那一组键名之一，不能当规则的键：那些键几乎每一页都写着（按 \`match: 'value'\` 判就是把整站正文换成这一个组件），语义还归 Docusaurus 自己。换一把自己的键名。`,
+      `theme-component-page 的 ${where}.${field}「${key}」是官方文档页 frontmatter 的那一组键名之一，不能当规则或组的键：那些键几乎每一页都写着（按 \`match: 'value'\` 判就是把整站正文换成这一个组件），语义还归 Docusaurus 自己。换一把自己的键名。`,
     );
   }
 
   if (reservedExportKeySet.has(key)) {
     throw new Error(
-      `theme-component-page 的 ${where}.key「${key}」是 Docusaurus 给每份 MDX 模块注入的导出名之一，不能当规则的键：判据除了 frontmatter 也读模块上的同名导出，而这些名字几乎每一页都有（按 \`match: 'any'\` 判就是每一页都命中）。换一把自己的键名。`,
+      `theme-component-page 的 ${where}.${field}「${key}」是 Docusaurus 给每份 MDX 模块注入的导出名之一，不能当规则或组的键：判据除了 frontmatter 也读模块上的同名导出，而这些名字几乎每一页都有（按 \`match: 'any'\` 判就是每一页都命中）。换一把自己的键名。`,
     );
   }
 
@@ -369,10 +380,17 @@ function normalizeRule(declared: unknown, where: string): NormalizedRule {
     );
   }
 
-  const { key, component, match, source, render, props } = declared as Record<
-    string,
-    unknown
-  >;
+  const record = declared as Record<string, unknown>;
+
+  // `variants` 是组规则在产物里的形状，由本层按组件登记里的 `group` 合成；手写它没有语义
+  // （成员、标签、顺序都该从登记表来），放过去只会让站点以为自己在配切换。
+  if ('variants' in record) {
+    throw new Error(
+      `theme-component-page 的 ${where} 写了 \`variants\`：那一格由本层按组件登记里的 \`group\` / \`triggers\` 自动合成，不要手写。要一组可切换的渲染器，就给那条组件登记写 \`group\` / \`label\` / \`triggers\`。`,
+    );
+  }
+
+  const { key, component, match, source, render, props } = record;
   const validatedKey = requireRuleKey(key, where);
   // `component` 那一格是**登记名**，不是模块说明符；同值留两份是因为浏览器侧读的是
   // `ComponentPageRule.component`，而查表与铺组件读的是 `id`。
@@ -410,6 +428,10 @@ function normalizeRule(declared: unknown, where: string): NormalizedRule {
 /**
 一位贡献者交来的 `components` 那一格：每条是一个非空登记名 + 一个说明符，登记名在这一列里唯一。
 
+`group` / `label` / `triggers` 是一组：组是身份、标签是名字、触发键是页面靠哪几把键自动命中。
+组名本身不再成为规则键；真正进规则表的是 `triggers` 里那几把，所以它们走与规则键同一道保留名
+判据。只写其中一两格都是理解错了这一格，配置期就点名，而不是等它永远不出现。
+
 `@theme/DocItem` 那个说明符在这里挡（它正是本层接管的那一格，生成的注册表会 `import` 回
 本层自己，命中就递归）；跨贡献者的重名在 `./contribute.mts` 里红 —— 那里才知道是谁和谁撞了。
 */
@@ -438,7 +460,10 @@ function normalizeComponents(
       );
     }
 
-    const { id, component } = item as Record<string, unknown>;
+    const { id, component, group, label, triggers } = item as Record<
+      string,
+      unknown
+    >;
     const validatedId = requireString(id, 'id', where);
 
     if (seen.has(validatedId)) {
@@ -457,7 +482,72 @@ function normalizeComponents(
       );
     }
 
-    return { id: validatedId, specifier };
+    // 组、标签、触发键是一组：只写其中一部分都说明作者理解错了这一格，配置期当场说清楚。
+    if (group === undefined && label !== undefined) {
+      throw new Error(
+        `theme-component-page 的 ${where}.label 写了，但同一条没有 \`group\`：\`label\` 是那组可切换渲染器标签页上的名字，只有参与某组时才用得上。要单个组件照常生效就不要写它；要参与切换就同时写 \`group\` / \`triggers\`。`,
+      );
+    }
+
+    if (group === undefined && triggers !== undefined) {
+      throw new Error(
+        `theme-component-page 的 ${where}.triggers 写了，但同一条没有 \`group\`：触发键说的是「这几把键命中时在这一组渲染器里选」，只有参与某组时才用得上。要单个组件照常生效就不要写它；要参与切换就同时写 \`group\` / \`label\`。`,
+      );
+    }
+
+    if (group === undefined) {
+      return { id: validatedId, specifier };
+    }
+
+    const validatedGroup = requireString(group, 'group', where);
+    const validatedLabel = requireString(label, 'label', where);
+    const validatedTriggers = normalizeTriggers(triggers, where);
+
+    return {
+      id: validatedId,
+      specifier,
+      group: validatedGroup,
+      label: validatedLabel,
+      triggers: validatedTriggers,
+    };
+  });
+}
+
+/**
+一个组靠哪几把 frontmatter 键自动命中：每把键都要是非空串、各走一遍保留名判据，同一格内
+不能重复。这里不排序 —— 合成规则时按固定字符串顺序排，与声明顺序无关。
+*/
+function normalizeTriggers(
+  declared: unknown,
+  where: string,
+): readonly string[] {
+  if (!Array.isArray(declared)) {
+    throw new TypeError(
+      `theme-component-page 的 ${where}.triggers 要一个非空数组，拿到的是 ${kindOf(declared)}`,
+    );
+  }
+
+  if (declared.length === 0) {
+    throw new Error(
+      `theme-component-page 的 ${where}.triggers 不能是空数组：组要靠至少一把 frontmatter 键自动命中（例如 \`oas3\` / \`aas3\`）。`,
+    );
+  }
+
+  const seen = new Set<string>();
+
+  return declared.map((value, index) => {
+    const field = `triggers[${index}]`;
+    const key = requireRuleKey(value, where, field);
+
+    if (seen.has(key)) {
+      throw new Error(
+        `theme-component-page 的 ${where}.${field}「${key}」和同一条里前面某一把触发键撞了；同一把键写一次就够。`,
+      );
+    }
+
+    seen.add(key);
+
+    return key;
   });
 }
 

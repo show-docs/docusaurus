@@ -37,3 +37,7 @@ aas3: /asyncapi-scalar.yaml
   所以本层那几行配置不用为 AsyncAPI 分叉。
 - 亮暗模式跟站点那个开关走，不跟操作系统走：口径与 OpenAPI 那一页完全一样（同一份
   `<body>` 上那两个类名，见 `packages/theme-scalar/docs/internals.md` 的「亮暗模式」一节）。
+- **显式键是为了固定这一层**：只写 `aas3:` 会命中组触发规则，标签页里是 Redoc / Scalar；这一页
+  显式写 `scalar: true`，本站 `rules` 又把 `scalar` 排在那些触发规则之前，所以只渲染 Scalar。
+  标签页版本见
+  [多个渲染器切换示例（AsyncAPI）](/theme-component-page/docs/renderer-switch-asyncapi-demo)。

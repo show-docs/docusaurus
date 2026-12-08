@@ -1,9 +1,10 @@
 # @show-docs/docusaurus-theme-scalar
 
 用 [Scalar](https://github.com/scalar/scalar) 的 `@scalar/api-reference` 渲染 API 文档的
-Docusaurus 主题插件。frontmatter 写 `scalar: true`（渲染哪份文档由 spec 键 `oas3:` / `aas3:`
-给）时，该文档页整页换成一个**同源** iframe，Scalar 在 component-page 那条通用框内路由
-（`/__component-frame`）的一份独立文档里渲染那份文档。
+Docusaurus 主题插件。页面写 `oas3:` / `aas3:`（spec 地址）就自动命中 API 渲染器组；只装本包时
+整页换成一个**同源** iframe，Scalar 在 component-page 那条通用框内路由
+（`/__component-frame`）的一份独立文档里渲染那份文档。显式写 `scalar: true` 可把这一页固定在
+Scalar（站点 `rules` 把它排在触发规则之前时）。
 
 `oas3:` 摆 **OpenAPI**、`aas3:` 摆 **AsyncAPI 3** —— 两把键的读法（取第一把非空的、两把都写时告警）
 走 component-page 那份共用判据，三条 API 层同一份说明，记在
@@ -46,20 +47,30 @@ export default {
 站点 component-page 的 `rules` 那一列（写法见
 [component-page 的 README](../theme-component-page/README.md)）。
 
+那条组件登记还写着 `group: 'api'`、`label: 'Scalar'` 与 `triggers: ['oas3', 'aas3']`：与
+`theme-redoc`、`theme-stoplight` 同一组。页面只写 spec 地址（`oas3: /openapi.yaml` 或
+`aas3: /asyncapi.yaml`）就自动命中这一组；三个包都装着时出现一排渲染器标签页，可以在三者之间
+切换，站点配置里不必列成员。只装本包时直接渲染 Scalar，没有标签栏。单独要 Scalar 时写
+`scalar: true`，并把 `scalar` 排在站点 `rules` 的默认触发规则之前，那一页就不会出现标签页。
+
 ### 写 frontmatter
 
 ```md
 ---
 title: 订单 API
-scalar: true
 oas3: /openapi.yaml
 ---
 ```
 
-`scalar` 只写布尔 `true`：它说的是「这一层接这一页」。要渲染哪份文档由 spec 键给（OpenAPI 写
-`oas3:`，AsyncAPI 3 写 `aas3:`）—— `static/openapi.yaml` 对应 `/openapi.yaml`，也可以写完整
-URL（跨域时对方需允许 CORS）。命中后整页换成 iframe，不保留文档正文外壳，也不渲染别的层挂在
-正文上方那些东西。框里只接**文档地址**这一种入参，不支持传入内联文档。
+只写 spec 键就够了：它既是这一组渲染器的触发键，也是要渲染的文档地址。`oas3:` 摆 OpenAPI、
+`aas3:` 摆 AsyncAPI 3 —— `static/openapi.yaml` 对应 `/openapi.yaml`，也可以写完整 URL（跨域时
+对方需允许 CORS）。
+
+要和另两个 API 渲染器一起切换，就这样写；只装本包时直接渲染 Scalar，没有标签栏。要固定
+Scalar 就再加 `scalar: true`，并让站点 `rules` 把 `scalar` 排在默认触发规则之前。显式键本身
+只说「这一层接这一页」，不给地址；只写显式键、没给 spec 地址时框照挂，框里摆本层那句说明。
+命中后整页换成 iframe，不保留文档正文外壳，也不渲染别的层挂在正文上方那些东西。框里只接
+**文档地址**这一种入参，不支持传入内联文档。
 
 那两把键的读法住在 `components/scalar-spec.ts`（机制层不认识它们）。AsyncAPI 3 那一版见
 [AsyncAPI 示例](./docs/scalar-asyncapi-demo.md)。
@@ -108,8 +119,8 @@ URL（跨域时对方需允许 CORS）。命中后整页换成 iframe，不保�
 - 正文按需挂载：视口下方尚未滚动到的章节不在 DOM 中。
 - iframe 内容对搜索引擎和抓取工具不可见。
 - 页面上的 `#` 由 Scalar 占用，正文标题锚点不适用。
-- 写了 `scalar: true` 却没给 `oas3:` / `aas3:`：命中还是命中、框照挂，框里摆本层那句「这一页没给
-  Scalar 要渲染的文档」的说明（不是 Scalar 自己那句「取不到文档」）。
+- 显式写了 `scalar: true` 却没给 `oas3:` / `aas3:`：命中还是命中、框照挂，框里摆本层那句「这一页
+  没给 Scalar 要渲染的文档」的说明（不是 Scalar 自己那句「取不到文档」）。
 - spec 地址必须能从浏览器访问；外网地址需要配置 CORS。
 
 ## 相关文档

@@ -57,7 +57,18 @@ export default function theme(): Plugin {
     loadContent() {
       return {
         componentPage: {
-          components: [{ id: 'stoplight', component: '@theme/StoplightView' }],
+          components: [
+            {
+              id: 'stoplight',
+              component: '@theme/StoplightView',
+              // 与另两条 API 渲染器同一组。`triggers` 是页面自动命中这一组的那几把键：
+              // 只写 `oas3:`（不写 `stoplight:`）就出现这组标签页。本层只覆盖 OpenAPI，
+              // 所以 `aas3:` 那一页的标签页里没有它。
+              group: 'api',
+              label: 'Stoplight',
+              triggers: ['oas3'],
+            },
+          ],
           rules: [
             {
               key: 'stoplight',
