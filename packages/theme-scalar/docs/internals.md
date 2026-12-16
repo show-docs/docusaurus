@@ -15,7 +15,7 @@
 | `components/scalar-spec.ts`       | ❌ 站点编译         | `oas3:` / `aas3:` 两把键的读法与先后（只本层认识它们），以及两把都写时那句开发期说明                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `components/scalar-ui.tsx`        | ❌ 站点编译         | 浏览器端 `createApiReference(元素, 配置)` 挂上去，卸载时 `destroy()`；两头的地址各走一条路（框内 → 外层听 `onSidebarClick`，外层 → 框内把 `hashchange` 转成 `popstate`）；那条 `<link>` 挂 Scalar 的样式表                                                                                                                                                                                                                                                                                     |
 | `components/scalar-color-mode.ts` | ❌ 站点编译         | 亮暗落地的两个小函数：挂载那一刻交给 Scalar 的布尔、收到外层送的值就换 `<body>` 上那两个类名                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `components/scalar-ui.css`        | ❌ 站点编译         | 生效在框内那一页：收掉 Scalar 送出来的那条署名与推广位（厂商配置里没有这一格；为什么每条都要 `!important`，见「样式」一节）                                                                                                                                                                                                                                                                                                                                                                    |
+| `components/scalar-ui.css`        | ❌ 站点编译         | 生效在框内那一页：收掉 Scalar 送出来的那条署名与推广位、操作栏里的「打开方式」（厂商配置里都没有开关，见「收掉的几处」一节）                                                                                                                                                                                                                                                                                                                                                                   |
 | `tsconfig.build.json`             | ——                  | 构建项目：只有 `src/`，所以产物出口是 `dist/index.mjs`                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 「编译吗」那一列的判据是谁编译 —— 站点的 Docusaurus 会编译 `theme/` 与 `components/`，
@@ -103,7 +103,7 @@ Scalar 那一格也就不会挂载。
 摘成独立产物，与 `theme-stoplight` 用同一份实现
 （`@show-docs/docusaurus-theme-component-page/lib/isolate-renderer-css.ts`，两处踩过的坑记在
 `theme-stoplight` 的维护者文档「样式」一节），只由框内那份文档挂一条 `<link>`；摘掉之后全站那份
-是 114,075 字节，框内多加的是 325,707 字节那一份（1.88.1 实测）。
+是 114,186 字节，框内多加的是 325,707 字节那一份（1.88.1 实测）。
 
 于是本层要交两格：哪一份文件、拿哪个假路径去试官方那条 `.css` 规则。**文件那一条认的是解析后的真实
 路径**：`@scalar/api-reference/style.css` 是 `exports` 里的一条映射，落在 `dist/style.css` —— 认包根
@@ -111,16 +111,15 @@ Scalar 那一格也就不会挂载。
 
 实测产物（`pnpm build` 之后）：
 
-| 产物                                 | 字节    | 内容                                                                     |
-| ------------------------------------ | ------- | ------------------------------------------------------------------------ |
-| `build/assets/css/styles.<hash>.css` | 114,075 | 站点那一份：`.scalar-app` 只剩 1 处，是本包 `scalar-ui.css` 自己写的那条 |
-| `build/assets/css/style.<hash>.css`  | 325,707 | Scalar 那一份：只在框内那份文档里被 `<link>`                             |
+| 产物                                 | 字节    | 内容                                                                           |
+| ------------------------------------ | ------- | ------------------------------------------------------------------------------ |
+| `build/assets/css/styles.<hash>.css` | 114,186 | 站点那一份：`.scalar-app` 只剩 3 处，是本包 `scalar-ui.css` 自己写的那两条规则 |
+| `build/assets/css/style.<hash>.css`  | 325,707 | Scalar 那一份：只在框内那份文档里被 `<link>`                                   |
 
-站点那一份里 `.scalar-app` 只剩 1 处，就是 `scalar-ui.css` 里收署名用的那条覆盖规则；厂商那份
-已被整份摘走（1.88.1 实测）。
+站点那一份里 `.scalar-app` 只剩 3 处，全在 `scalar-ui.css` 里：一条收左栏底部的署名与推广位，一条收操作栏里的「打开方式」（外层与按钮两格各带一次 `.scalar-app`）；厂商那份已被整份摘走（1.88.1 实测）。
 
 1.86.0 的厂商规则不再带 `:not(#\#)` 那四段 ID 级权重（Tailwind 4 换成了 `@layer` 与
-`:where(.scalar-app)` 这类写法），本层那条覆盖因此不再需要 `!important`。实测：去掉之后 e2e
+`:where(.scalar-app)` 这类写法），本层的覆盖因此不再需要 `!important`。实测：去掉之后 e2e
 仍绿；把整条规则注掉，「powered by Scalar」那一格立刻可见 —— 规则本身有负载，`!important` 没有。
 前缀仍用 `.scalar-app.scalar-api-reference` 这两格类名而不是裸的 `.scalar-app`：框内那份文档里
 `.scalar-app` 有 3 格，只带 `scalar-api-reference` 的那一颗是布局根（实测 1 格，`aside`、左栏链接
@@ -298,7 +297,7 @@ Scalar 的正文区按需挂载：视口之下还没滚到的那几节不在 DOM
 
 ## 收掉的几处 Scalar 自己的东西
 
-八处。口径是：**厂商自己塞的品牌位、跟站点重复的开关、那几件只在本地冒出来的东西收掉；给写文档
+九处。口径是：**厂商自己塞的品牌位、跟站点重复的开关、那几件只在本地冒出来的东西收掉；给写文档
 和部署这一页的人用的功能收掉，给读文档的人用的不收**。
 
 - **那颗亮暗开关**：配置收的（`hideDarkModeToggle: true`），不渲染，DOM 里没有，所以 e2e 那句
@@ -338,6 +337,19 @@ Scalar 的正文区按需挂载：视口之下还没滚到的那几节不在 DOM
   `client.scalar.com` 的入口。**这一格与下面那条署名同住**：左栏底部那一整格本来就被
   `scalar-ui.css` 收成 `display: none`，所以 e2e 那句在 **DOM 那一层**判（0 颗带 MCP 字样的
   按钮或链接、0 颗 `a.open-api-client-button`），按可见性判只会量到我们自己那条 CSS。
+- **接口操作栏里的「打开方式」（Open in）**：`scalar-ui.css` 收的（`.operation-open-in` 与
+  `.operation-open-in-button` 两格一起 `display: none`）。走 CSS 是因为配置里**没有这一格**：1.88.1
+  的 schema 里 `hide*` 七条没有它，`agent.disabled` 与 `mcp.disabled` 也各管各的。厂商
+  `OpenInButton` 的 `hasMenu` 只在文档地址公网可达时成立（`getPublicDocumentUrl`：`localhost`、私有
+  网段、保留 TLD、带凭据或密钥查询参数的地址都拒掉），所以本地本来就 0 颗；公开 `http(s)` 地址下
+  每条接口一颗（把公开主机名映射到同一份本地服务实测 3 颗，菜单把 ChatGPT / Claude / Perplexity /
+  Grok / Cursor 列出来，并把 spec 的绝对地址写进提示词）。这一格把文档递给站外对话工具，不是看
+  文档的能力，而且会让本地与线上两个形状。`mcp.disabled` 只断掉菜单里那组 MCP 安装链接
+  （`mcpServer` 那一路），按钮本身仍由文档地址决定。外层 `span.operation-open-in` 也一起收：它带着
+  竖分隔线（`::after`）与右边距，只收内层按钮会留下一条孤线；经典布局没有外层那一格时由按钮那条
+  兜住。e2e 在本地那句 0 颗之外另起一条：页面挂在公开域名 `scalar-demo.example.com` 下（请求由
+  Playwright 转回本地同一份服务），先钉 DOM 里 3 颗按钮与 3 个外层 span，再钉可见数 0 —— 把这条
+  样式注掉，那一句立刻红。
 - **正文顶上那条开发者工具栏**：配置收的（`showDeveloperTools: 'never'`）。Scalar 那一格的默认值
   是 `localhost`，判据是 `isLocalUrl(window.location.href)` —— 站点跑在 `pnpm start` 与 e2e 的本地
   服务上正好命中，于是**同一份产物在本地和线上长得不一样**。本层没有 `workspace`，那条栏真的摆出来
@@ -349,7 +361,7 @@ Scalar 的正文区按需挂载：视口之下还没滚到的那几节不在 DOM
   不渲染；厂商 `sidebarCta` 的本机分支也先看它（这一层那格 CTA 本来就被 `mcp.disabled` +
   `hideClientButton` 收成 `null`，厂商这一条是另一条独立的路）。
 - **左栏底部那条「powered by Scalar」署名与 Scalar 那张推广位**：`scalar-ui.css` 里一条
-  `display: none !important` 收掉整格。走 CSS 而不是配置是因为配置里**没有这一格**：查过
+  `display: none` 收掉整格（1.86 起不需要 `!important`，见「样式」一节）。走 CSS 而不是配置是因为配置里**没有这一格**：查过
   `@scalar/types@0.25.0` 那份 `api-reference-configuration` 的 schema，`hide*` 一共七条
   （`hideDarkModeToggle`、`hideDownloadButton`、`hideSearch`、`hideModels`、`hideModelNames`、
   `hideClientButton`、`hideTestRequestButton`），管署名与推广位的一条都没有。那七条是这一族的名字，
@@ -393,13 +405,9 @@ Scalar 的正文区按需挂载：视口之下还没滚到的那几节不在 DOM
 给读文档的人用的操作，不是品牌位。Scalar 不给代码块那几颗 `data-testid`，e2e 按无障碍名认那 6 颗
 代码块复制按钮，另外钉住「复制为 Markdown」「复制端点 URL」各 3 颗（两颗走 locale，简体即这两串）。
 
-**1.88.0 起接口详情多了请求条与操作栏，本层只收其中那颗发起请求的「测试」按钮**（见上面「Test
-Request」那一条）：请求条上的「复制端点 URL」与操作栏里的「复制为 Markdown」都是给读文档的人用的，
-照旧保留（实测各 3 颗）。操作栏里的「打开方式」（Open in）由厂商按文档地址可达性决定：`localhost`、
-私有网段或域名、带凭据或密钥查询参数的地址不出现（本地实测 0 颗）；公开的 `http(s)` 地址下出现，
-菜单把 ChatGPT / Claude / Perplexity / Grok / Cursor 列出来，并把那份 spec 的绝对地址写进提示词
-（把公开主机名映射到同一份本地服务实测 3 颗，每条接口一颗）。配置 schema 里没有关闭它的一格，
-本层也不打算用 CSS 藏它：它只在公网上真的可用，属于给读文档的人用的那一类。
+**1.88.0 起接口详情多了请求条与操作栏，本层收其中两颗**：发起请求的「测试」按钮（见上面「Test
+Request」那一条）与「打开方式」（见上面那一条）。请求条上的「复制端点 URL」与操作栏里的「复制为
+Markdown」都是给读文档的人用的，照旧保留（实测各 3 颗）。
 
 ## Node 侧依赖：这一层不需要补
 
@@ -440,10 +448,10 @@ Request」那一条）：请求条上的「复制端点 URL」与操作栏里的
 照常渲染）；同页写中多把框键时谁先命中看站点 component-page 那一列 `rules` 的顺序，本层那条 `scalar`
 在那一列里排在最前（`componentPage` 那条站点自己的规则之后）。站点根的 `package.json` 声明了
 `"@show-docs/docusaurus-theme-scalar": "workspace:^"`。`pnpm build`、`pnpm verify:chain` 与
-`pnpm test:e2e` 都绿（35 条用例，四条是这一层的），层栈里能看到 `packages/theme-scalar/theme`
+`pnpm test:e2e` 都绿（51 条用例，五条是这一层的），层栈里能看到 `packages/theme-scalar/theme`
 （只剩 `ScalarView` 那一格）。
 
-已实测到的（都在 `test/e2e/features/scalar.feature` 那四条用例里）：
+已实测到的（都在 `test/e2e/features/scalar.feature` 那五条用例里）：
 
 - 外层：`build/theme-scalar/docs/scalar-demo/index.html` 里是
   `<iframe class="component-frame" src="/__component-frame/" title="Scalar 示例">`；这一页没有
@@ -464,8 +472,8 @@ Request」那一条）：请求条上的「复制端点 URL」与操作栏里的
   一起收，见「收掉的几处」一节）；6 颗代码块复制按钮与 1.88 操作栏的「复制为 Markdown」
   「复制端点 URL」各 3 颗都还在（按无障碍名认，见「收掉的几处」）；根格带着
   `lang="zh-cn" dir="ltr"`，两份文档的 `<html lang>` 仍是 `zh-Hans`；三条请求条都在，
-  localhost 下「打开方式」0 颗；界面是简体的（实测左栏那排是「简介」「打开搜索」「复制默认值」）；
-  全程没有运行期错误。
+  localhost 下「打开方式」0 颗，公开域名下 DOM 里 3 颗按钮与 3 个外层 span 都在、被样式收成不可见；
+  界面是简体的（实测左栏那排是「简介」「打开搜索」「复制默认值」）；全程没有运行期错误。
 - 深链：整页加载 `/theme-scalar/docs/scalar-demo#tag/orders/POST/orders`，托管侧回 200，框里把那条接口摆出来
   （直达那一份清单钉到 `新建订单` 为止，原因见「正文按需挂载」一节）。
 - 亮暗：操作系统按深色打开这一页，站点仍是亮色、框内 `<body>` 上也是 `light-mode`（这一格现在由

@@ -5,13 +5,15 @@
    那一颗才是布局根，实测 1 格）—— 挂载宿主那一格 `<div>` 不带类名。口径见包 `docs/internals.md` 的
    「样式」一节。 */
 
-/* 收掉一处 Scalar 自己送出来的东西：左栏底部那一格署名与推广位。
-   是 `display: none`：元素仍留在 DOM 里，e2e 那句按可见性判、不按数量判（与 `theme-redoc`
-   那三处同口径）。为什么不走配置：`@scalar/types` 那份
-   `api-reference-configuration` 的 schema 里 `hide*` 一共七条（`hideDarkModeToggle`、
-   `hideDownloadButton`、`hideSearch`、`hideModels`、`hideModelNames`、`hideClientButton`、
-   `hideTestRequestButton`），没有一条管署名与推广位 —— 亮暗开关、试调用、MCP 入口那些有配置的，
-   都在配置里收，见 `scalar-ui.tsx`。 */
+/* 这里收两处 Scalar 自己送出来的东西：左栏底部那一格署名与推广位，以及每条接口操作栏里的
+   「打开方式」（Open in）。两处都只能用 `display: none` 收：元素仍留在 DOM 里，e2e 那几句按可见性
+   判、不按数量判（与 `theme-redoc` 那几处同口径）。
+
+   为什么不走配置：`@scalar/types` 那份 `api-reference-configuration` 的 schema（1.88.1）里
+   `hide*` 一共七条（`hideDarkModeToggle`、`hideDownloadButton`、`hideSearch`、`hideModels`、
+   `hideModelNames`、`hideClientButton`、`hideTestRequestButton`），另外两格 `agent.disabled` 与
+   `mcp.disabled` 管的是问 AI 与 MCP 那两族 —— 署名、推广位与「打开方式」这三处一条都没有对应的
+   开关。有配置的那几族都在配置里收，见 `scalar-ui.tsx`。 */
 
 /* 左栏底部那一整格：里面是「Powered by Scalar」那条外链、Scalar 那张推广位，还有 CTA 那一行
    （MCP 与 API client 那两颗都已在配置里断掉，见 `scalar-ui.tsx` 的 `mcp` 与 `hideClientButton`；
@@ -27,5 +29,20 @@
 .scalar-app.scalar-api-reference
   aside
   > div:has(a[href^='https://scalar.com/?utm_source=powered-by']) {
+  display: none;
+}
+
+/* 每条接口操作栏里的「打开方式」：厂商的 `OpenInButton` 只在 spec 地址公网可达（且没带凭据、密钥
+   查询参数）时才有菜单，本地与私有地址下那一颗本来就不渲染；公开地址下每条接口一颗（1.88.1 实测
+   3 颗），菜单把接口交给 ChatGPT / Claude / Perplexity / Grok / Cursor，并把 spec 的绝对地址写进
+   提示词。本层不把接口递给站外应用，也不让本地与线上两个形状，所以连外层那一格一起收掉。
+
+   两格都认：外层 `span.operation-open-in` 本身带着那道竖分隔线（`::after`）与右边距，必须一起收；
+   内层 `button.operation-open-in-button` 是按钮本体，经典布局没有外层那一格时兜住它。
+   `mcp.disabled` 收掉了「打开方式」里那组 MCP 安装链接，但按钮本身仍由文档地址那一格决定，
+   配置里没有开关能关它。 */
+
+.scalar-app.scalar-api-reference .operation-open-in,
+.scalar-app.scalar-api-reference .operation-open-in-button {
   display: none;
 }

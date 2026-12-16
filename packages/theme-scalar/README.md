@@ -80,7 +80,8 @@ Scalar 就再加 `scalar: true`，并让站点 `rules` 把 `scalar` 排在默认
 本包没有插件选项。Scalar 的渲染参数集中在
 `components/scalar-ui.tsx`：界面语言为简体中文
 （`localization.locale: 'zh-cn'`），并关闭了 Test Request、Ask AI、暗色切换、正文顶上那一格
-下载、左栏底部的 MCP 与 API client 入口。语言值要使用 Scalar 内置的小写连字符 id
+下载、左栏底部的 MCP 与 API client 入口。操作栏里的「打开方式」（Open in）在厂商配置里没有开关，
+由包内样式表收掉（无论 spec 地址是否公网可达都不显示）。语言值要使用 Scalar 内置的小写连字符 id
 （例如 `zh-cn`，不是 `zh-CN`）。字体自 1.85 起由厂商固定为系统字体栈，不再向
 `fonts.scalar.com` 取字体，本层因此不再配置；e2e 仍在两处钉住这一点。
 
@@ -112,7 +113,7 @@ Scalar 就再加 `scalar: true`，并让站点 `rules` 把 `scalar` 排在默认
 ## 已知限制
 
 - 厂商那份样式表（1.88.1 实测 325,707 字节）已在构建期摘成独立产物，只在框内那份文档里被
-  `<link>`；外层页面不为它多下载一份，全站那一份只剩本包自己写的一条规则（114,075 字节）。
+  `<link>`；外层页面不为它多下载一份，全站那一份只剩本包自己写的两条规则（114,186 字节）。
   实测数据见 [维护者文档](./docs/internals.md) 的「样式」一节。
 - 站点保留 300px 宽的文档侧栏；Scalar 左栏需要 iframe 宽度至少 1024px 才展开。视口 1280px 时
   iframe 只有 980px，整套 API 导航会收成「打开菜单」抽屉。
@@ -121,8 +122,6 @@ Scalar 就再加 `scalar: true`，并让站点 `rules` 把 `scalar` 排在默认
 - 页面上的 `#` 由 Scalar 占用，正文标题锚点不适用。
 - 显式写了 `scalar: true` 却没给 `oas3:` / `aas3:`：命中还是命中、框照挂，框里摆本层那句「这一页
   没给 Scalar 要渲染的文档」的说明（不是 Scalar 自己那句「取不到文档」）。
-- 操作栏里的「打开方式」（Open in）按 spec 地址是否公网可达显示：本地与私有地址不显示；公开的
-  `http(s)` 地址下出现，菜单把接口交给 ChatGPT、Claude、Perplexity、Grok 或 Cursor。
 - spec 地址必须能从浏览器访问；外网地址需要配置 CORS。
 
 ## 相关文档

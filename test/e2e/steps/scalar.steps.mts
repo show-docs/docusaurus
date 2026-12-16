@@ -222,9 +222,9 @@ Then('Scalar 代码块里的复制按钮还在', async ({ page }) => {
 /**
 1.88.0 起接口详情有请求条（方法、路径与右端复制端点 URL 的图标按钮）和操作栏（作者徽标、打开方式、
 复制为 Markdown 等）；1.88.1 起 Scalar 把 `localization.locale` 写到自己的根格 `lang`/`dir` 上，
-两份文档的 `<html lang>` 仍由站点 i18n 决定。本地（localhost）下「打开方式」不出现：厂商只在
-spec 地址公网可达时渲染它，公开 `http(s)` 地址下才会出现（实测把公开主机名映射到同一份服务时
-每条接口一颗，菜单五项）。
+两份文档的 `<html lang>` 仍由站点 i18n 决定。本地（localhost）下「打开方式」本来就不出现：厂商
+只在 spec 地址公网可达时渲染它；公开地址下由本包样式表收掉，另有一条用例把公开域名映射到同一份
+服务来量（见下面那条 `Given` 与 `Then`）。
 */
 Then(
   'Scalar 根格写着自己的界面语言，两份文档仍用站点语言',
@@ -261,6 +261,60 @@ Then('请求条与操作栏都在，本地地址下没有打开方式', async ({
   await expect(
     root(page).locator('button.operation-open-in-button'),
     'localhost 下不该出现「打开方式」（厂商只在公开可达的文档地址下渲染）',
+  ).toHaveCount(0);
+});
+
+/**
+公开地址下厂商会渲染「打开方式」，本层那条样式表把它整格收掉（`scalar-ui.css` 里认
+`.operation-open-in` 与 `.operation-open-in-button` 的那一条）。
+
+为什么要多一条用例：上面那句「localhost 下没有打开方式」是**厂商自己**按 spec 地址可达性算出来的，
+收之前也成立，量不到本层那条样式。这里把页面挂在一个公开域名下，所有请求由 Playwright 转回本地
+同一个静态服务：浏览器地址栏与 `window.location` 仍是公开域名，厂商 `getPublicDocumentUrl` 放行，
+于是每条接口都会渲染那颗按钮（1.88.1 实测 3 颗）—— 这正是负控，样式没生效时它会以「可见」红掉。
+CSS 用的是 `display: none`（元素在 DOM 里），所以先钉 DOM 数量再钉不可见；外层 span 也一起钉，
+它带着那道竖分隔线与右边距，只藏内层按钮会留下一条孤线。
+*/
+// 不是 `.example` 那种保留 TLD：厂商把保留 TLD 也算成本地地址，`getPublicDocumentUrl` 会拒掉它。
+const publicDemoOrigin = 'https://scalar-demo.example.com';
+
+Given('我用公开域名打开 scalar 示例页', async ({ page, baseURL }) => {
+  if (!baseURL) {
+    throw new Error('Playwright 没给 baseURL：公开域名那条用例转不回本地服务');
+  }
+
+  watchPageErrors(page);
+  await page.route(`${publicDemoOrigin}/**`, async (route) => {
+    const requested = new URL(route.request().url());
+    const localUrl = new URL(
+      `${requested.pathname}${requested.search}`,
+      baseURL,
+    );
+    const response = await route.fetch({ url: localUrl.href });
+    await route.fulfill({ response });
+  });
+  await page.goto(`${publicDemoOrigin}${layerDemoUrl('scalar')}`);
+});
+
+Then('公开地址下「打开方式」在 DOM 里但不显示', async ({ page }) => {
+  const buttons = root(page).locator('button.operation-open-in-button');
+  await expect(
+    buttons,
+    '公开域名下厂商没有渲染「打开方式」，这条判据量不到样式收没收掉它',
+  ).toHaveCount(3);
+  await expect(
+    root(page).locator('button.operation-open-in-button:visible'),
+    '公开地址下那颗「打开方式」按钮还看得见（scalar-ui.css 那条规则没生效）',
+  ).toHaveCount(0);
+
+  const wrappers = root(page).locator('.operation-open-in');
+  await expect(
+    wrappers,
+    '公开域名下厂商少了「打开方式」外层那一格',
+  ).toHaveCount(3);
+  await expect(
+    root(page).locator('.operation-open-in:visible'),
+    '公开地址下「打开方式」外层那一格还看得见（分隔线与边距会留下来）',
   ).toHaveCount(0);
 });
 

@@ -37,6 +37,16 @@ Feature: theme-scalar
     And 站点自己的那几处样式不被 Scalar 改写
     And 浏览器里没有运行期错误
 
+  # 本地那一句「没有打开方式」是厂商按 spec 地址可达性算出来的，收之前也成立。这一条把页面挂在
+  # 公开域名下（请求由 Playwright 转回本地同一份服务），厂商于是会渲染那颗按钮；本层样式表把它
+  # 连外层那一格一起收成不可见。判据先钉 DOM 里的 3 颗（负控：样式没写就看得见），再钉可见数 0。
+  Scenario: 公开地址下「打开方式」也收掉
+    Given 我用公开域名打开 scalar 示例页
+    Then Scalar 在框里接管了这一屏，读的是本站那份 yaml
+    When 我点开 Scalar 左栏里的新建订单那条接口
+    Then 公开地址下「打开方式」在 DOM 里但不显示
+    And 浏览器里没有运行期错误
+
   # 能发给别人的是**外层**那条地址：`/theme-scalar/docs/scalar-demo#tag/orders/POST/orders`（Scalar 自己那串 id
   # 的前导就是 `#tag`，**不带**斜杠 —— 与 Redoc 的 `#/orders/…` 不同，写错了它只是不跳，不报错）。
   # hash 段不参与取文件，浏览器请求的还是这一页自己的那份 html，所以整页加载它回 200；页面起来
