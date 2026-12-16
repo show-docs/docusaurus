@@ -1,6 +1,6 @@
 # 命中 frontmatter 的 `scalar: true` 后（渲染哪份文档由 spec 键 `oas3:` / `aas3:` 给），
 # 这一层整页换成**一个 iframe**：Scalar 跑在 `theme-component-page` 那条通用框内路由
-# （`/__component-frame`）上的一份独立文档里。它的运行时代码（Vue 3）、它那份 335K 的
+# （`/__component-frame`）上的一份独立文档里。它的运行时代码（Vue 3）、它那份 326K 的
 # 样式表、它写的 localStorage 与它自己的路由都关在框内，站点的文档页一行都碰不到
 # （口径见包 `docs/internals.md` 的「为什么要换一份文档」一节）。形状与 `theme-redoc` 一对一，
 # 差在框内那一页里挂的是 `createApiReference`。
@@ -16,6 +16,8 @@ Feature: theme-scalar
     Then Scalar 的详情面板换成那条接口，外层地址也跟着换
     And 那条接口的 operationId 也摆在正文里
     And Scalar 代码块里的复制按钮还在
+    And Scalar 根格写着自己的界面语言，两份文档仍用站点语言
+    And 请求条与操作栏都在，本地地址下没有打开方式
     And 这一页没有文档正文外壳
     And 这一页没有站点的页脚
     And 框的无障碍标题用的是页面自己的标题 "Scalar 示例"

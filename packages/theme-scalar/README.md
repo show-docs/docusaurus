@@ -121,6 +121,8 @@ Scalar 就再加 `scalar: true`，并让站点 `rules` 把 `scalar` 排在默认
 - 页面上的 `#` 由 Scalar 占用，正文标题锚点不适用。
 - 显式写了 `scalar: true` 却没给 `oas3:` / `aas3:`：命中还是命中、框照挂，框里摆本层那句「这一页
   没给 Scalar 要渲染的文档」的说明（不是 Scalar 自己那句「取不到文档」）。
+- 操作栏里的「打开方式」（Open in）按 spec 地址是否公网可达显示：本地与私有地址不显示；公开的
+  `http(s)` 地址下出现，菜单把接口交给 ChatGPT、Claude、Perplexity、Grok 或 Cursor。
 - spec 地址必须能从浏览器访问；外网地址需要配置 CORS。
 
 ## 相关文档

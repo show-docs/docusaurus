@@ -94,7 +94,9 @@ export function ScalarUI(props: ScalarUIProps) {
       // 见下面那条）。
       hideTestRequestButton: true,
       // 界面文案走厂商自带的简体中文那份。取值认的是它内置十份那种小写带连字符的 id（不是 BCP 47，
-      // 写 `zh-CN` 会退回 `en`）；`zh-cn` 实测与 `en` 一样齐，不会露半句英文。换语言牵到 e2e：
+      // 写 `zh-CN` 会退回 `en`）；`zh-cn` 实测与 `en` 一样齐，不会露半句英文。1.88.1 起同一个 locale
+      // 也写到 Scalar 根格的 `lang` 与 `dir` 上（本站实测 `lang="zh-cn" dir="ltr"`），两份文档的
+      // `<html lang>` 仍由站点 i18n 决定。换语言牵到 e2e：
       // 按文案认的那几句判据因此两种都收（见 `test/e2e/steps/scalar.steps.mts`）。十份清单、
       // 那句换不动的硬编码英文，记在包 `docs/internals.md` 的「界面文案」一节。
       localization: { locale: 'zh-cn' },

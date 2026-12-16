@@ -188,25 +188,80 @@ Then('那条接口的 operationId 也摆在正文里', async ({ page }) => {
 });
 
 /**
-与 redoc / stoplight 同一条取舍的另一头：代码块里那些复制按钮**不该**被一起收掉，所以这里钉
-它们还在（实测点开接口之后框里 14 颗）。Scalar 不给那几颗 `data-testid`，认的是按钮自己的文案。
+与 redoc / stoplight 同一条取舍的另一头：复制入口**不该**被一起收掉，所以这里钉它们还在。
+1.88.1 实测点开接口后框内共 21 颗按文本或无障碍名认得出的复制按钮：6 颗代码块复制按钮
+（无障碍名 `Copy cURL code` / `Copy JSON code`，不随 locale 变）、4 颗「复制链接」、4 颗
+「复制指向 … 的链接」、1 颗隐藏的「复制默认值: 20」、3 颗「复制为 Markdown」与 3 颗
+「复制端点 URL」。前三类是旧版就有的（e2e 原本按文本数到 14 颗）；后两类是 1.88.0 新操作栏的
+图标入口，无障碍名走 locale（简体即那两串）。
 
-界面文案按配置里的 `localization.locale` 走（本层设成 `zh-cn`），所以这一句两种文案都收：
-简体那份把「Copy link」翻成「复制链接」、「Copy as Markdown」翻成「复制为 Markdown」，而代码块
-那一行的文案不翻（实测框里那几颗按钮的文本是 `cURLCopycURLCopy` 这样的样子）。两种各数一次是
-6 颗（只认 `Copy`）加 8 颗（只认「复制」），并起来才是那 14 颗 —— 所以只认英文会静默少 8 颗、
-只认中文会静默少 6 颗，两句都得留着。
+Scalar 不给这些按钮 `data-testid`，所以按无障碍名认：代码块那 6 颗钉在具体英文文案上；
+操作栏两颗按简体 `aria-label` 钉（本层 `localization.locale` 是 `zh-cn`）。
 */
 Then('Scalar 代码块里的复制按钮还在', async ({ page }) => {
-  const copyButtons = root(page)
-    .locator('button')
-    .filter({ hasText: /copy|复制/i });
+  const codeCopyButtons = root(page).locator(
+    'button[aria-label="Copy cURL code"], button[aria-label="Copy JSON code"]',
+  );
 
-  expect(
-    await copyButtons.count(),
-    '代码块里那几颗复制按钮不见了（按文案认，实测 14 颗）',
-  ).toBeGreaterThan(0);
-  await expect(copyButtons.first()).toBeVisible();
+  await expect(
+    codeCopyButtons,
+    '代码块里那几颗复制按钮不见了（按无障碍名认，实测 6 颗）',
+  ).toHaveCount(6);
+  await expect(codeCopyButtons.first()).toBeVisible();
+
+  await expect(
+    root(page).locator('button[aria-label="复制为 Markdown"]'),
+    '操作栏里那颗「复制为 Markdown」不见了',
+  ).toHaveCount(3);
+  await expect(
+    root(page).locator('button[aria-label="复制端点 URL"]'),
+    '请求条上那颗复制端点 URL 的按钮不见了',
+  ).toHaveCount(3);
+});
+
+/**
+1.88.0 起接口详情有请求条（方法、路径与右端复制端点 URL 的图标按钮）和操作栏（作者徽标、打开方式、
+复制为 Markdown 等）；1.88.1 起 Scalar 把 `localization.locale` 写到自己的根格 `lang`/`dir` 上，
+两份文档的 `<html lang>` 仍由站点 i18n 决定。本地（localhost）下「打开方式」不出现：厂商只在
+spec 地址公网可达时渲染它，公开 `http(s)` 地址下才会出现（实测把公开主机名映射到同一份服务时
+每条接口一颗，菜单五项）。
+*/
+Then(
+  'Scalar 根格写着自己的界面语言，两份文档仍用站点语言',
+  async ({ page }) => {
+    await expect(
+      root(page),
+      'Scalar 根格没带 locale 写出的 lang',
+    ).toHaveAttribute('lang', 'zh-cn');
+    await expect(root(page), 'Scalar 根格没带 dir').toHaveAttribute(
+      'dir',
+      'ltr',
+    );
+
+    await expect(
+      frameDoc(page).locator('html'),
+      '框内文档的 html lang 不应该是 Scalar 根格那一份',
+    ).toHaveAttribute('lang', 'zh-Hans');
+    await expect(
+      page.locator('html'),
+      '外层文档的 html lang 不应该是 Scalar 根格那一份',
+    ).toHaveAttribute('lang', 'zh-Hans');
+  },
+);
+
+Then('请求条与操作栏都在，本地地址下没有打开方式', async ({ page }) => {
+  await expect(
+    root(page).locator('.operation-request-bar'),
+    '每条接口的请求条不见了（三条接口各一条）',
+  ).toHaveCount(3);
+  await expect(
+    root(page).locator('button.operation-request-bar-copy'),
+    '请求条上的复制端点 URL 按钮不见了',
+  ).toHaveCount(3);
+  await expect(
+    root(page).locator('button.operation-open-in-button'),
+    'localhost 下不该出现「打开方式」（厂商只在公开可达的文档地址下渲染）',
+  ).toHaveCount(0);
 });
 
 /**
