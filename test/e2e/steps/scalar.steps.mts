@@ -102,7 +102,7 @@ Then('Scalar 在框里接管了这一屏，读的是本站那份 yaml', async ({
 Scalar 取不到那份文档时**不抛异常**，只在正文区打一句「Document 'api-1' could not be loaded」
 （实测坏 `src` 就是这一句）。这一条钉这一页读到的是本站那份 yaml，不是那句报信。
 
-界面换成简体之后这一句也还是英文：那句不在这份 locale 表里（`zh-cn.js` 253 条 key 与 `en.js`
+界面换成简体之后这一句也还是英文：那句不在这份 locale 表里（`zh-cn.js` 295 条 key 与 `en.js`
 一一对应，里面没有任何一条对得上这句话），它是厂商硬编码的（实测在这份安装的
 `dist/browser/standalone.js` 里数到 1 处）。
 */
@@ -189,12 +189,12 @@ Then('那条接口的 operationId 也摆在正文里', async ({ page }) => {
 
 /**
 与 redoc / stoplight 同一条取舍的另一头：代码块里那些复制按钮**不该**被一起收掉，所以这里钉
-它们还在（实测点开接口之后框里 17 颗）。Scalar 不给那几颗 `data-testid`，认的是按钮自己的文案。
+它们还在（实测点开接口之后框里 14 颗）。Scalar 不给那几颗 `data-testid`，认的是按钮自己的文案。
 
 界面文案按配置里的 `localization.locale` 走（本层设成 `zh-cn`），所以这一句两种文案都收：
 简体那份把「Copy link」翻成「复制链接」、「Copy as Markdown」翻成「复制为 Markdown」，而代码块
 那一行的文案不翻（实测框里那几颗按钮的文本是 `cURLCopycURLCopy` 这样的样子）。两种各数一次是
-6 颗（只认 `Copy`）加 11 颗（只认「复制」），并起来才是那 17 颗 —— 所以只认英文会静默少 11 颗、
+6 颗（只认 `Copy`）加 8 颗（只认「复制」），并起来才是那 14 颗 —— 所以只认英文会静默少 8 颗、
 只认中文会静默少 6 颗，两句都得留着。
 */
 Then('Scalar 代码块里的复制按钮还在', async ({ page }) => {
@@ -204,7 +204,7 @@ Then('Scalar 代码块里的复制按钮还在', async ({ page }) => {
 
   expect(
     await copyButtons.count(),
-    '代码块里那几颗复制按钮不见了（按文案认，实测 17 颗）',
+    '代码块里那几颗复制按钮不见了（按文案认，实测 14 颗）',
   ).toBeGreaterThan(0);
   await expect(copyButtons.first()).toBeVisible();
 });
@@ -248,7 +248,7 @@ Then('Scalar 那颗「问 AI」的按钮不出现', async ({ page }) => {
 });
 
 /**
-每条接口右上角那颗「Test Request」不出现。
+每条接口请求条上那颗「Test Request」不出现。
 
 收它的理由不是「本地和线上长得不一样」，是**它真的会把请求发出去**：那一格读的是这份文档自己的
 `servers`，任何人点一下就从站点的页面上朝那个地址发一条请求。这一层摆的是给别人看的接口文档，
@@ -256,9 +256,10 @@ Then('Scalar 那颗「问 AI」的按钮不出现', async ({ page }) => {
 「Scalar 代码块里的复制按钮还在」与包 `docs/internals.md` 的「收掉的几处」）。
 
 按文案认。厂商那一格 `hideTestRequestButton` 的默认值是 `false`（`@scalar/types@0.25.0`，类型注释
-写的是 `Whether to show the "Test Request" button`），那颗按钮没有 `data-testid`，文案取自本地化表
-里的 `operation.testRequest`（`features/localization/locales/`：英文 "Test Request"、简体「测试请求」），
-所以两种都收。从整份框内文档往下数：那颗按钮长在每条接口的标题行里，判据不押它嵌在布局根的哪一层。
+写的是 `Whether to show the "Test Request" button`），那颗按钮没有 `data-testid`；1.88.0 起可见
+文案改用 `operation.test`（英文 "Test"、简体「测试」），无障碍名仍以 `operation.testRequest` 开头
+（英文 "Test Request"、简体「测试请求」）。这句按可见文本匹配（含屏幕阅读器那一段），两种都收。
+从整份框内文档往下数：那颗按钮长在每条接口的请求条上，判据不押它嵌在布局根的哪一层。
 */
 Then('Scalar 那颗「试调用」的按钮不出现', async ({ page }) => {
   await expect(

@@ -86,15 +86,16 @@ export function ScalarUI(props: ScalarUIProps) {
       // 那颗重复、还会把选择写进 `localStorage` 的按钮。厂商的渲染条件是
       // `!hideDarkModeToggle && !forceDarkModeState`，两格任何一条都会收掉它，这一条是明说意图的那一条。
       hideDarkModeToggle: true,
-      // 每条接口右上角那颗「Test Request」：它真的把请求发出去，读的是文档里那条 server 地址。这是一份
+      // 每条接口请求条上那颗「Test Request」（1.88.0 起可见文案是 operation.test 的「测试」，
+      // 无障碍名仍以 operation.testRequest 的「测试请求」开头）：它真的把请求发出去，读的是文档里那条 server 地址。这是一份
       // **文档**站点，凭据与 CORS 都不在这一层的承诺里，所以收掉（厂商那一路：这颗与正文的鉴权选择器同源，
       // `Content.vue` 的注释写的是 "tied to `hideTestRequestButton`"）。看的那一路不收：实测代码示例选择器
       // 还在（那颗「生成 SDK」是另一件事，厂商从 1.76.0 起跟着 `showDeveloperTools` 一起收，
       // 见下面那条）。
       hideTestRequestButton: true,
-      // 界面文案走厂商自带的简体中文那份。取值认的是它内置九份那种小写带连字符的 id（不是 BCP 47，
+      // 界面文案走厂商自带的简体中文那份。取值认的是它内置十份那种小写带连字符的 id（不是 BCP 47，
       // 写 `zh-CN` 会退回 `en`）；`zh-cn` 实测与 `en` 一样齐，不会露半句英文。换语言牵到 e2e：
-      // 按文案认的那几句判据因此两种都收（见 `test/e2e/steps/scalar.steps.mts`）。九份清单、
+      // 按文案认的那几句判据因此两种都收（见 `test/e2e/steps/scalar.steps.mts`）。十份清单、
       // 那句换不动的硬编码英文，记在包 `docs/internals.md` 的「界面文案」一节。
       localization: { locale: 'zh-cn' },
       // 左栏底部那两颗「Generate MCP」/「Connect MCP」。厂商那一格（`sidebarCta`）按 `mcp.disabled`
