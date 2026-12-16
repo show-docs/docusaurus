@@ -6,6 +6,11 @@ packages:
 configDependencies:
   pnpm-plugin-nice-move: latest
 
+# 发布冷却时间（nice-move 插件给的 48 小时）对 Scalar 这一组不适用：升 Scalar 时直接用刚发布的
+# 最新版，连同同批发布的 @scalar/* 子依赖。只豁免这一组，其他依赖仍按 48 小时窗口算。
+minimumReleaseAgeExclude:
+  - '@scalar/*'
+
 # 重复依赖集中到 catalog：同一份版本只写一次，
 # 各工作区包的 dependencies / peerDependencies 用 `catalog:` 引用，便于统一升降级。
 #

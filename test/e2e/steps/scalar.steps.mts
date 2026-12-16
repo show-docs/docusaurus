@@ -102,7 +102,7 @@ Then('Scalar 在框里接管了这一屏，读的是本站那份 yaml', async ({
 Scalar 取不到那份文档时**不抛异常**，只在正文区打一句「Document 'api-1' could not be loaded」
 （实测坏 `src` 就是这一句）。这一条钉这一页读到的是本站那份 yaml，不是那句报信。
 
-界面换成简体之后这一句也还是英文：那句不在这份 locale 表里（`zh-cn.js` 295 条 key 与 `en.js`
+界面换成简体之后这一句也还是英文：那句不在这份 locale 表里（`zh-cn.js` 304 条 key 与 `en.js`
 一一对应，里面没有任何一条对得上这句话），它是厂商硬编码的（实测在这份安装的
 `dist/browser/standalone.js` 里数到 1 处）。
 */

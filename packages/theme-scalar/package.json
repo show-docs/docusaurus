@@ -31,7 +31,7 @@
     "prepublishOnly": "pnpm run build"
   },
   "dependencies": {
-    "@scalar/api-reference": "^1.88.0"
+    "@scalar/api-reference": "^1.88.1"
   },
   "peerDependencies": {
     "@docusaurus/types": "catalog:",
