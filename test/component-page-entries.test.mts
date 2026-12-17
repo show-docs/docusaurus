@@ -5,10 +5,12 @@ import {
   componentPageWarnings,
   matchComponentPage,
   warnComponentPages,
-  type ComponentPageFacts,
-  type ComponentPageMatch,
-  type ComponentPageRule,
-  type ComponentPageSource,
+} from '../packages/theme-component-page/lib/component-page.ts';
+import type {
+  ComponentPageFacts,
+  ComponentPageMatch,
+  ComponentPageRule,
+  ComponentPageSource,
 } from '../packages/theme-component-page/lib/component-page.ts';
 
 /**
@@ -21,7 +23,7 @@ import {
 （手写的那格压过编译产物），而且**命中与否只看赢的那一份**，不往另一份回退；`source` 那一格
 只决定读不读第二处。
 
-表的顺序 = 优先级：一页同时命中两条时只用排在最前那条，而「写了键却没命中」绝不能静默 ——
+表的顺序 = 优先级：一页同时命中两条时只用排在最前那条（不告警），而「写了键却没命中」绝不能静默 ——
 静默的症状是页面看着正常、配置没生效。
 */
 
@@ -53,6 +55,28 @@ const anyRule = ruleOf('diff', 'any');
 
 /** 只读 frontmatter 的那一条：嵌外站地址那一类键用的读法。 */
 const frontMatterOnlyRule = ruleOf('embed', 'value', 'frontMatter');
+
+/** 组规则（带 `variants` 的生成条目）：成员顺序就是标签页顺序。 */
+const oas3Group: ComponentPageRule = {
+  ...ruleOf('oas3', 'value', 'frontMatter'),
+  component: 'redoc',
+  render: 'iframe',
+  variants: [
+    { id: 'redoc', label: 'Redoc' },
+    { id: 'scalar', label: 'Scalar' },
+    { id: 'stoplight', label: 'Stoplight' },
+  ],
+};
+
+const aas3Group: ComponentPageRule = {
+  ...ruleOf('aas3', 'value', 'frontMatter'),
+  component: 'redoc',
+  render: 'iframe',
+  variants: [
+    { id: 'redoc', label: 'Redoc' },
+    { id: 'scalar', label: 'Scalar' },
+  ],
+};
 
 /** 这一页的 frontmatter 那一份（模块导出那一份在下面「两处来源」里单独写）。 */
 const fm = (frontMatter: Record<string, unknown>): ComponentPageFacts => ({
@@ -320,16 +344,46 @@ describe('componentPageWarnings：写了键却没命中要给一条', () => {
     ).toEqual([]);
   });
 
-  it('一页同时命中两条：只用排在最前那条，其余点名', () => {
+  it('一页同时命中多条：不告警，按表的顺序取最前那条', () => {
     expect(
       componentPageWarnings(
         [booleanRule, valueRule],
         fm({ report: true, embed: '/board/1' }),
         '/docs/b',
       ),
-    ).toEqual([
-      '/docs/b 同时命中表里 2 条（`report:` / `embed:`），按表的顺序只用排在最前那一条，其余被忽略 —— 一页写两把键通常是手误。',
-    ]);
+    ).toEqual([]);
+  });
+
+  it('显式选择、组触发键与多个显式成员一起命中：多渲染器组合是合法写法，不告警', () => {
+    expect(
+      componentPageWarnings(
+        [
+          ruleOf('scalar', 'boolean'),
+          ruleOf('redoc', 'boolean'),
+          ruleOf('stoplight', 'boolean'),
+          oas3Group,
+        ],
+        fm({
+          scalar: true,
+          redoc: true,
+          stoplight: true,
+          oas3: '/openapi-scalar.yaml',
+        }),
+        '/theme-component-page/docs/frame-precedence-scalar',
+      ),
+    ).toEqual([]);
+
+    expect(
+      componentPageWarnings(
+        [ruleOf('redoc', 'boolean'), aas3Group, oas3Group],
+        fm({
+          redoc: true,
+          aas3: '/asyncapi-redoc.yaml',
+          oas3: '/openapi-redoc.yaml',
+        }),
+        '/theme-redoc/docs/redoc-asyncapi-demo',
+      ),
+    ).toEqual([]);
   });
 
   it('只命中一条时不给那条话', () => {

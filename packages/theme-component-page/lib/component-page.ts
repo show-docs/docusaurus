@@ -148,14 +148,13 @@ function expectedShape(match: ComponentPageMatch): string {
 }
 
 /**
-这一页上那些「键写了却没命中」与「不止一条命中」的说明。
+这一页上那些「键写了却没命中」的说明：键写了但形状不合那条的判法（`boolean` 那条写了串文本、
+`value` 那条写了 `true`、`options` 那条写了数组或 `null`、`any` 那条写了数字或数组）。两处来源
+一视同仁 —— 值从模块导出那份来的也一样点名（`source: 'frontMatter'` 那条规则不读模块，自然也
+不为它打这一句）。
 
-两种落空各给一条：
-
-- 键写了但形状不合判法（`boolean` 那条写了串文本、`value` 那条写了 `true`、`options` 那条
-  写了数组或 `null`、`any` 那条写了数字或数组）；两处来源一视同仁 —— 值从模块导出那份来的
-  也一样点名（`source: 'frontMatter'` 那条规则不读模块，自然也不为它打这一句）。
-- 表里几条同时命中（通常是同一页上写了不止一把键），只用排在最前那条。
+多把键同时命中是合法写法（显式选渲染器 + 触发键给 spec 地址、同页并列多把优先级夹具都算），
+按表的顺序取最前那条，不告警；只有形状写歪才提示。
 
 页面地址带在每条里：同一毛病的两页各打一条，不带地址就会把后面那页吞掉。
 */
@@ -166,7 +165,6 @@ export function componentPageWarnings(
 ): readonly string[] {
   const warnings: string[] = [];
   const page = pagePath ?? '这一页';
-  const hits: ComponentPageRule[] = [];
 
   for (const rule of rules) {
     if (writtenValue(rule, facts) === undefined) {
@@ -177,17 +175,7 @@ export function componentPageWarnings(
       warnings.push(
         `${page} 写了 \`${rule.key}:\`，但表里这一条按 \`${rule.match}\` 判，要的是${expectedShape(rule.match)}，这一条不参与，交回普通文档页。`,
       );
-
-      continue;
     }
-
-    hits.push(rule);
-  }
-
-  if (hits.length > 1) {
-    warnings.push(
-      `${page} 同时命中表里 ${hits.length} 条（${hits.map((rule) => `\`${rule.key}:\``).join(' / ')}），按表的顺序只用排在最前那一条，其余被忽略 —— 一页写两把键通常是手误。`,
-    );
   }
 
   return warnings;

@@ -29,7 +29,7 @@ flowchart TD
 | `src/contribute.mts`                         | `tsc` → `dist/`        | 别的插件交回那一条约定的读取，以及全站那一张最终表的合成（登记名去重、抢键红、按触发键合成组规则、站点那一列排前面、剩下的按键名固定字符串顺序追加）                |
 | `src/registry-module.mts`                    | `tsc` → `dist/`        | 两份生成模块的**文本**（配置期，纯函数）：文档页那一份与框内那一份，按 `render` 分两侧                                                                              |
 | `src/frame-route.ts`                         | `tsc` → `dist/`        | 那条通用框内路由的名字与地址算法（注册侧与请求侧共用同一份，所以常量必须住在 `src/`，见 `lib/frame-route.ts` 头上那句）                                             |
-| `lib/component-page.ts`                      | 用它的站点编（不编译） | 条目形状 + 命中判据 + 入参组装 + 落空与多命中告警；不引 React、不引 DOM                                                                                             |
+| `lib/component-page.ts`                      | 用它的站点编（不编译） | 条目形状 + 命中判据 + 入参组装 + 落空告警；不引 React、不引 DOM                                                                                                     |
 | `lib/frame-messages.ts`                      | 用它的站点编（不编译） | 那四条跨文档消息的形状、`isFrame*` 那道门槛、送出去那份数据的 JSON 判据                                                                                             |
 | `lib/frame-sync.tsx`                         | 用它的站点编（不编译） | 两侧的消息循环：外层 `useFrameHandshake`（握手 + 配色 + 接住框里报的那一段）、框内 `FrameBridgeProvider` / 那几条读状态的 hook                                      |
 | `lib/frame-url.ts`                           | 用它的站点编（不编译） | 框内那份文档的地址（同源、跟着 `trailingSlash`、从不带查询参数）与一条外部地址在这一页上能不能用（只升不降）                                                        |
@@ -341,7 +341,7 @@ docs 路由自定义了 `docItemComponent`，或站点 `src/theme/DocItem` 覆�
 | `components` 里的 `component` 写成 `@theme/DocItem`                                                                       | 配置加载那一步红：那个别名归本层，注册表会 import 回自己                                                                                                 |
 | 说明符指到别名表认不出的地方                                                                                              | 打包那一步 `Module not found`；生成文件里那条 `import` 上面有出处                                                                                        |
 | 键写了但形状不合那条的判法                                                                                                | dev 控制台一条告警，页面交回普通文档页                                                                                                                   |
-| 一页同时命中几条                                                                                                          | dev 控制台一条告警，只用排在最前那条并点名其余                                                                                                           |
+| 一页同时命中几条                                                                                                          | 静默：按表的顺序只用排在最前那条；多把键同时命中是合法写法（多渲染器组合与优先级夹具都算），不告警                                                       |
 | 装了本层却两格都没写、也没有包交条目                                                                                      | 静默：生成两份合法的空表，每一页都原样交回官方那一份（这是合法配置）                                                                                     |
 | 某个交出方写在 `plugins` 清单上、但构造函数返回 `null` 自行禁用                                                           | 它不进 `allContent`：那些页交回官方渲染（本层不查「注册」这一格，见上面那节，这类缺席因此没有信号）                                                      |
 | 装了某个交出方、它一条规则都没交（键名漂了 / 那次改动把交回删了）                                                         | 站点引用过那把键 → `allContentLoaded` 那一步红；站点没提过 → 静默（合法缺席），本站由 `tools/scripts/verify-chain.mts` §3 从两份生成模块把键名钉红       |
