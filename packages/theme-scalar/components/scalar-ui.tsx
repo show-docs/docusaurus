@@ -102,6 +102,7 @@ export function ScalarUI(props: ScalarUIProps) {
       localization: { locale: 'zh-cn' },
       // 左栏条目旁的 `x-badges`（操作、webhook、tag、tag group、模型）：厂商默认 `false`，
       // 本层打开，文档里写了这个扩展时就摆在左栏标题旁。
+      showBadgesInSidebar: true,
       // 左栏底部那两颗「Generate MCP」/「Connect MCP」。厂商那一格（`sidebarCta`）按 `mcp.disabled`
       // 优先，钉成 disabled 就退回 API client 那颗入口（再由 `hideClientButton` 断掉）；不给时按
       // 「本机摆 explore、线上摆 client」走，于是本地与线上又是两个形状。这一格与署名同住，本来就被
