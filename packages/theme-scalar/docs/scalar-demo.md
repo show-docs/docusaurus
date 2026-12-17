@@ -54,11 +54,10 @@ src="/__component-frame/">`。那条地址是 theme-component-page 自己注册�
   要连 navbar 与侧栏一起不要，用 `iframe:` 那一层。
 - 组件只在浏览器端渲染（SSR 阶段返回 `null`），要看结果得 `pnpm build && pnpm serve`。
 
-同一页同时写几把键时，赢的是**站点那份 `rules` 清单里排前面的那一条**（本站的顺序见
-`docusaurus.config.mjs`：`scalar` → `redoc` → `stoplight` → `iframe`），与各包在 `plugins` 里的声明
-先后无关。本站 scalar 排在最前，所以 `scalar:` 与 `redoc:` 同写时这一层赢。
+同一页写同组好几把显式渲染器键（如 `scalar: true` 与 `redoc: true`）时，它们会按**站点那份
+`rules` 清单的顺序**合成一排标签页（本站顺序见 `docusaurus.config.mjs`：`scalar` → `redoc` →
+`stoplight` → `iframe`，第一条是默认渲染器），与各包在 `plugins` 里的声明先后无关。
 
-只写 spec 地址（`oas3:` / `aas3:`）时，机制层还会按触发键合成组规则，页面上是一排渲染器
-标签页；这一页显式写 `scalar: true` 是为了把页面固定在 Scalar，本站 `rules` 把 `scalar` 排在
-那些触发规则之前。标签页版本见
-[多个渲染器切换示例](/theme-component-page/docs/renderer-switch-demo)。
+只写 spec 地址（`oas3:` / `aas3:`）时，机制层按触发键合成组规则，页面上也是一排渲染器标签页
+（成员按登记名排）；这一页只显式写了一把 `scalar: true`，所以页面固定在 Scalar、不出标签栏。
+标签页版本见 [多个渲染器切换示例](/theme-component-page/docs/renderer-switch-demo)。

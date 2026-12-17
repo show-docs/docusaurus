@@ -12,12 +12,13 @@ import {
 const { Given, Then } = createBdd();
 
 /**
-四把键同写一页时，赢的那一把由 component-page 那张规则表定 —— 各层在自己的 `loadContent()`
-里交回组件与规则，表的顺序是**站点配置里那一列 `rules`**
+同组的多把显式渲染器键同写一页时，它们由 component-page 合成一排标签页 —— 各层在自己的
+`loadContent()` 里交回组件与规则，标签页的顺序与默认渲染器是**站点配置里那一列 `rules`**
 （`docusaurus.config.mjs`：scalar → redoc → stoplight → iframe）。
-两份夹具页各钉一头：全写上验「第一个命中就换框」，拿掉 scalar 验「判定真的在逐条走」。
-两条都按**页面上只有一个框**来量 —— 落败的键要是还渲染出自己的框，数量这一句就红；
-赢的是哪一层则按框里长出来的那棵渲染根量（四把键共用同一个框、同一条地址，`src` 里分不出层）。
+两份夹具页各钉一头：全写上验「Scalar / Redoc / Stoplight 三个标签、默认第一个」，拿掉 scalar 验
+「只剩显式选中的 Redoc / Stoplight，不把没写的成员加进来」。标签页一次只渲染一个框，所以仍按
+**页面上只有一个框**来量；当前是哪一个则按框里长出来的那棵渲染根量（几个渲染器共用同一个框、
+同一条地址，`src` 里分不出层）。
 */
 const anyFrame = (page: Page) => page.locator('iframe');
 
@@ -54,6 +55,7 @@ const expectOnlyLayerInFrame = async (
     layerRoot(page, winner),
     `框里长出来的不是 ${winner} 那一层的渲染根`,
   ).toBeVisible();
+
   for (const layer of losers) {
     await expect(
       layerRoot(page, layer),
@@ -69,3 +71,13 @@ Then('这一页只摆一个框，而且是 scalar 那一个', async ({ page }) =
 Then('这一页只摆一个框，而且是 redoc 那一个', async ({ page }) => {
   await expectOnlyLayerInFrame(page, 'redoc');
 });
+
+Then(
+  /^这一页的渲染器标签页按规则表顺序排成 (.+)$/,
+  async ({ page }, labels: string) => {
+    await expect(
+      page.locator('.component-variants-tabs [role="tab"]'),
+      '标签栏的成员或顺序与站点那一列 rules 不一致',
+    ).toHaveText(labels.split('、'));
+  },
+);

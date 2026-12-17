@@ -231,8 +231,10 @@ const config = {
     // 组件（一个登记名 + 一个说明符，本站那一条指向站点自己的 `src/theme/ComponentPageDemo`，
     // 示例页 `/theme-component-page/docs/component-page-demo`），`rules` 是**这一页归谁**的那一列。
     //
-    // 一列里的顺序就是命中优先级，所以本站把四条「整页交给一个框」的键按 e2e 钉的那个先后
-    // 列出来（scalar → redoc → stoplight → iframe）：同一页写中多把键时，排在前面的先判。
+    // 一列里的顺序是默认落点优先级（同组多把显式渲染器键同时命中时，也是标签页顺序与默认
+    // 渲染器顺序）。本站把四条「整页交给一个框」的键按 e2e 钉的那个先后列出来
+    // （scalar → redoc → stoplight → iframe）：同组显式键同时命中时合成一组标签页，
+    // 不同组或整页接管的规则之间排在前面的先判。
     // 没在这一列里提过的默认规则（markmap / erd / diff，以及按 spec 触发键合成的 `oas3` /
     // `aas3`）按**键名的固定字符串顺序**接在后面，与上面 `plugins` 的声明顺序无关。
     //

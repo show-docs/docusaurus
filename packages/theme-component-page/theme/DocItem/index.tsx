@@ -10,7 +10,7 @@ import { ComponentVariants } from '../../components/component-variants.tsx';
 import {
   componentPageProps,
   componentPageWarnings,
-  matchComponentPage,
+  resolveComponentPage,
   warnComponentPages,
 } from '../../lib/component-page.ts';
 import type { ComponentPageFacts } from '../../lib/component-page.ts';
@@ -24,8 +24,9 @@ type Props = { content?: MDXContent };
 
 /**
 本层是「这一页整页交给一个组件」这一族里**唯一判这张表**的那一格：表从配置期生成的那份注册表里读
-（两处来源、判法、顺序与告警那几条规则都住在 `lib/component-page.ts`，这里不抄第二份），命中就把
-**整个 `DocItem`** 换成表里那个组件；落空那份告警只在开发模式交给 `warnComponentPages()` 打。
+（两处来源、判法、顺序、同组多把显式渲染器键合成标签页与告警那几条规则都住在
+`lib/component-page.ts`，这里不抄第二份），命中就把**整个 `DocItem`** 换成表里那个组件；
+落空那份告警只在开发模式交给 `warnComponentPages()` 打。
 
 判据看这一页的两份事实：frontmatter，以及 loader 往 MDX 模块里追加的命名导出（都在 `content`
 身上）。两处都没有同名的键就是没命中，本层等于透明。
@@ -59,46 +60,44 @@ export default function DocItemComponentPage(props: Props): ReactNode {
     warnComponentPages(componentPageWarnings(rules, facts, pathname));
   }
 
-  for (const rule of rules) {
-    const value = matchComponentPage(rule, facts);
+  const hit = resolveComponentPage(rules, facts);
 
-    if (value === undefined) {
-      continue;
-    }
+  // 没命中时本层等于透明：整个交回下层实现。
+  if (hit === undefined) {
+    return <DocItem {...props} />;
+  }
 
-    // 表按 `render` 分成两份模块，`page` 那一侧才带 `Component`；走到这一格说明这条命中了。
-    if (rule.render === 'iframe') {
-      // 组规则（组件登记里写了同一个 `group`）多一组标签页：每个成员都还是同一个通用框，
-      // 换标签就是换框里的登记名，协议与那条握手循环一个字都不改。
-      if (rule.variants !== undefined) {
-        return (
-          <ComponentVariants
-            frontMatter={facts.frontMatter}
-            props={rule.props}
-            value={value}
-            variants={rule.variants}
-          />
-        );
-      }
+  const { rule, value, variants } = hit;
 
+  // 表按 `render` 分成两份模块，`page` 那一侧才带 `Component`；走到这一格说明这条命中了。
+  if (rule.render === 'iframe') {
+    // 组规则（组件登记里写了同一个 `group`）或同组多把显式渲染器键合成的一组标签页：每个
+    // 成员都还是同一个通用框，换标签就是换框里的登记名，协议与那条握手循环一个字都不改。
+    if (variants !== undefined) {
       return (
-        <ComponentFrame
-          componentId={rule.component}
+        <ComponentVariants
           frontMatter={facts.frontMatter}
           props={rule.props}
           value={value}
+          variants={variants}
         />
       );
     }
 
-    // 入参的组装次序住在 lib 里，这一格只负责挂上去。
     return (
-      <rule.Component
-        {...componentPageProps(rule, value, facts.frontMatter, facts.content)}
+      <ComponentFrame
+        componentId={rule.component}
+        frontMatter={facts.frontMatter}
+        props={rule.props}
+        value={value}
       />
     );
   }
 
-  // 没命中时本层等于透明：整个交回下层实现。
-  return <DocItem {...props} />;
+  // 入参的组装次序住在 lib 里，这一格只负责挂上去。
+  return (
+    <rule.Component
+      {...componentPageProps(rule, value, facts.frontMatter, facts.content)}
+    />
+  );
 }

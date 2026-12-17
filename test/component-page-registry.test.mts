@@ -167,7 +167,7 @@ describe('renderRegistryModule：一条规则在文档页那一份里铺成什�
     expect(source).toContain(String.raw`key: "a\"b",`);
   });
 
-  it('顺序 = 命中优先级：两条就是两条 import，名字各自唯一', () => {
+  it('顺序 = 默认落点优先级：两条就是两条 import，名字各自唯一', () => {
     const source = renderRegistryModule(
       tableOf(
         [
@@ -456,7 +456,7 @@ describe('生成文件那一格的键名与两份声明同步', () => {
     expect(ordered(rowFieldNames(body!))).toEqual(ordered(PAGE_SHAPES));
   });
 
-  it('组规则：在规则六格之外多一格 variants（页面那一侧只带 id / label）', () => {
+  it('组规则：在规则六格之外多出组身份 / 标签与 variants（页面那一侧只带 id / label）', () => {
     const source = renderRegistryModule(groupedTableOf());
     const body = /export const rules = \[([\s\S]*?)\n\];/u.exec(source)?.[1];
     // 每把触发键一条规则，字段集合相同；这里看的是形状，去重后再比。
@@ -465,8 +465,10 @@ describe('生成文件那一格的键名与两份声明同步', () => {
     );
 
     expect(ordered([...fields])).toEqual(
-      ordered([...ruleFields(), 'variants']),
+      ordered([...ruleFields(), 'group', 'label', 'variants']),
     );
+    expect(source).toContain('group: "api",');
+    expect(source).toContain('label: "Redoc",');
   });
 
   it('框内那一份：产物里那一格的键名就是声明里那两个', () => {

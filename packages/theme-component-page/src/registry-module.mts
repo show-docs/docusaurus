@@ -56,6 +56,15 @@ function fields(entry: TableEntry): string {
     `    props: ${entry.props === undefined ? 'undefined' : JSON.stringify(entry.props)}`,
   ];
 
+  // 指向组内成员的规则带组身份与标签：同组多把显式渲染器键同时命中时页面那一侧据此合成
+  // 一组标签页；普通规则不带这两格。
+  if (entry.group !== undefined) {
+    lines.push(
+      `    group: ${JSON.stringify(entry.group)}`,
+      `    label: ${JSON.stringify(entry.label)}`,
+    );
+  }
+
   // 组规则多这一格：页面那一侧只要 `id` / `label`（标签页按它排），说明符只在框内那份
   // 文件里用，不进父文档。普通规则不带这一格，生成文本的形状与之前一字不差。
   if (entry.variants !== undefined) {
@@ -146,7 +155,8 @@ function frameComponentsOf(
 `@generated/theme-component-page/registry` 那份文件的内容。
 
 空表（站点装了本层却一条规则都没有）也照样出一份，只是里面没有 `import`：`theme/DocItem`
-那一句 `import` 要落得下来，那时每一页都原样交回下层。表的**顺序就是命中优先级**。
+那一句 `import` 要落得下来，那时每一页都原样交回下层。表的**顺序 = 默认落点优先级**，
+同组多把显式渲染器键合成标签页时也是那个顺序。
 */
 export function renderRegistryModule(entries: readonly TableEntry[]): string {
   const page = pageEntriesOf(entries);
@@ -161,7 +171,7 @@ export function renderRegistryModule(entries: readonly TableEntry[]): string {
     )
     .join('\n');
 
-  const body = `/** 表的顺序 = 命中优先级。 */\nexport const rules = [${
+  const body = `/** 表的顺序 = 默认落点优先级；同组多把显式渲染器键的顺序也是标签页顺序。 */\nexport const rules = [${
     rows === '' ? '' : `\n${rows}\n`
   }];`;
 

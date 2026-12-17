@@ -34,8 +34,8 @@ export default {
 `@theme/ErdPage` 登记成 `erd`，规则 `{ key: 'dbml_json', match: 'any' }`），由
 theme-component-page 那份 `DocItem` 判表后整页换成它。这一把键不写在 frontmatter 里 —— 判据读
 MDX 模块上的同名命名导出，而它是 loader 追加的那条 `export const`。所以 component-page 要注册，
-而且要写在本层**之后**。那条顺序只管「这一页归谁判」，不管同一页写中多把键时谁先命中（那看站点
-component-page 那一列 `rules` 的顺序）—— 两件事都记在
+而且要写在本层**之后**。那条顺序只管「这一页归谁判」，不管同一页写中其它整页接管规则时谁先命中
+（那看站点 component-page 那一列 `rules` 的顺序）—— 两件事都记在
 [component-page 的 README](../theme-component-page/README.md)的「层栈与代价」那一节，这里不抄第二份。
 本层不依赖 `theme-iframe`。
 

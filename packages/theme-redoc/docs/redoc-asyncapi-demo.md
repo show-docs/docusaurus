@@ -35,6 +35,5 @@ aas3: /asyncapi-redoc.yaml
 - 亮暗模式跟站点那个开关走，不跟操作系统走：口径与 OpenAPI 那一页完全一样（同一份
   `<html>` 上的 `light` / `dark` 类名，见 `packages/theme-redoc/docs/internals.md` 的「亮暗模式」一节）。
 - **显式键是为了固定这一层**：只写 `aas3:` 会命中组触发规则，标签页里是 Redoc / Scalar；这一页
-  显式写 `redoc: true`，本站 `rules` 又把 `redoc` 排在那些触发规则之前，所以只渲染 Redoc。
-  标签页版本见
+  只显式写了一把 `redoc: true`，所以只渲染 Redoc、不出标签栏。标签页版本见
   [多个渲染器切换示例（AsyncAPI）](/theme-component-page/docs/renderer-switch-asyncapi-demo)。

@@ -423,8 +423,9 @@ Redoc 往那里写 2988 条 CSS 变量（3.1.0 实测），另有字色、字体
 ## 状态：已接入站点，浏览器里那两份文档都真渲染
 
 `docusaurus.config.mjs` 的 `plugins` 里装了本包与 `theme-component-page`（不装 `theme-iframe` 也
-照常渲染）；同页写中多把框键时谁先命中看站点 component-page 那一列 `rules` 的顺序，本层那条 `redoc`
-在那一列里排在 `scalar` 之后、`stoplight` 之前。站点根的 `package.json` 声明了
+照常渲染）；同页把几个 API 渲染器的显式键同写时，标签页按站点 component-page 那一列 `rules`
+的顺序排（本层那条 `redoc` 排在 `scalar` 之后、`stoplight` 之前），不同组或整页接管的规则之间
+才按那一列先判。站点根的 `package.json` 声明了
 `"@show-docs/docusaurus-theme-redoc": "workspace:^"`。
 `pnpm build`、`pnpm verify:chain` 与 `pnpm test:e2e` 都绿，层栈里能看到
 `packages/theme-redoc/theme`（只剩 `RedocView` 那一格）。

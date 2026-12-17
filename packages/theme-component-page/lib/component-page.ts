@@ -13,11 +13,15 @@
 `source: 'frontMatter'` 只读第一处，同名导出不算命中。规则里那一格只挑读法，四种判法与形状
 门槛对两份一视同仁。
 
-**表的顺序 = 优先级**：一页同时写中两条键时，排在前面那条赢。这张表怎么排出来的
-（站点那一列在前，剩下的默认规则按键名）记在 `../src/contribute.mts`，不在这里。这一族没有
-「装没装」那一格 —— 表由站点与交出规则的包给，本包装了才参与判定；「哪一层装了才交规则」是
-交出方的事（各包在自己的 `loadContent()` 里交，没装的包不会跑它），机制层只看键写没写、
-写得对不对形状。
+**表的顺序 = 优先级**：整页接管的规则（`render: 'page'`、或不在任何可切换渲染器组里的
+`render: 'iframe'` 规则）一页同时命中几条时，排在前面那条赢。同一组渲染器的几把显式键同时命中
+则是另一种读法：它们不是互相争这一页，而是选中了同一页上的几个渲染器 —— `resolveComponentPage`
+按表的顺序把它们合成一组标签页（第一条是默认渲染器）；只有一条显式键时仍是那个渲染器自己，
+没有标签栏。组触发键（如 `oas3:`）在没有显式渲染器键时提供整组成员，在有显式键时只负责让
+这一页命中这一组（成员取显式键选中的那些）。这张表怎么排出来的（站点那一列在前，剩下的默认
+规则按键名）记在 `../src/contribute.mts`，不在这里。这一族没有「装没装」那一格 —— 表由站点与
+交出规则的包给，本包装了才参与判定；「哪一层装了才交规则」是交出方的事（各包在自己的
+`loadContent()` 里交，没装的包不会跑它），机制层只看键写没写、写得对不对形状。
 */
 
 import type {
@@ -26,6 +30,7 @@ import type {
   ComponentPageProps,
   ComponentPageRule,
   ComponentPageValue,
+  ComponentPageVariant,
 } from '../types/component-page.ts';
 
 export type {
@@ -35,6 +40,7 @@ export type {
   ComponentPageProps,
   ComponentPageRule,
   ComponentPageSource,
+  ComponentPageVariant,
 } from '../types/component-page.ts';
 
 /**
@@ -106,6 +112,93 @@ export function matchComponentPage(
 }
 
 /**
+命中之后这一页要交给谁：命中的那条规则、交进组件的值，以及（只有一组可切换渲染器时才有的）
+标签页成员。`variants` 缺席表示直接渲染 `rule.component` 那一个；有它就由 `ComponentVariants`
+摆标签页，`rule` 仍提供 `props` 等与本页无关的静态那几格。
+*/
+export type ComponentPageHit<
+  Rule extends ComponentPageRule = ComponentPageRule,
+> = {
+  rule: Rule;
+  value: ComponentPageValue;
+  variants?: readonly ComponentPageVariant[];
+};
+
+/**
+把这一页的命中结果定下来：既判哪条规则命中，也把同一组里同时命中的几把显式渲染器键合成一组
+标签页。
+
+- 排在最前的那条命中要是不在可切换渲染器组里（`render: 'page'`，或 `render: 'iframe'` 但
+  `group` 缺席），它就是唯一结果，后面的规则一概不看 —— 这是整页接管的优先级。
+- 命中的是组里的规则时，继续看后面的规则：**同一组里**同时命中的显式键（带 `group` / `label`、
+  没有 `variants` 的规则）按表的顺序收成一排标签页，第一条是默认渲染器；只命中一把显式键时
+  仍直接渲染那一个（没有标签栏），于是 `scalar: true` 依然把页面固定在 Scalar。
+- 同一组里没有显式键命中、只有组触发键（带 `variants` 的合成规则）命中时，标签页成员取
+  那条 `variants`（触发了整组）；显式键与触发键同时命中时，触发键只负责让这一页落入这一组，
+  成员取显式键选中的那些，不把没显式选中的渲染器硬加进来。
+- 不同组或不在组里的后续命中不参与这一排，第一条命中的那个落点（组/页面）仍说了算。
+
+命中的值与 `rule` 取表里排在最前的那条（`value` 的语义仍是「那一把键写下的值」，只是同组
+多把显式键并列时它取排在最前那条的值；渲染器那几个组件自己读 `frontMatter`）。
+*/
+export function resolveComponentPage<Rule extends ComponentPageRule>(
+  rules: readonly Rule[],
+  facts: ComponentPageFacts,
+): ComponentPageHit<Rule> | undefined {
+  let first: { rule: Rule; value: ComponentPageValue } | undefined;
+  /** 同组显式键按表顺序收；重复的登记名只留第一次出现的那一把。 */
+  const explicit = new Map<string, ComponentPageVariant>();
+
+  for (const rule of rules) {
+    const value = matchComponentPage(rule, facts);
+
+    if (value === undefined) {
+      continue;
+    }
+
+    if (first === undefined) {
+      first = { rule, value };
+
+      if (rule.render !== 'iframe' || rule.group === undefined) {
+        return { rule, value };
+      }
+    }
+
+    if (rule.render !== 'iframe' || rule.group !== first.rule.group) {
+      continue;
+    }
+
+    if (rule.variants === undefined) {
+      explicit.set(rule.component, {
+        id: rule.component,
+        label: rule.label!,
+      });
+    }
+  }
+
+  if (first === undefined) {
+    return undefined;
+  }
+
+  const { rule, value } = first;
+
+  if (explicit.size > 0) {
+    const variants = explicit.values().toArray();
+
+    // 一条显式键本来就是「只渲染这一个」，不套那层标签页外壳；多条才合成一排。
+    return variants.length === 1 && rule.variants === undefined
+      ? { rule, value }
+      : { rule, value, variants };
+  }
+
+  return {
+    rule,
+    value,
+    variants: rule.variants as readonly ComponentPageVariant[],
+  };
+}
+
+/**
 组装交进那个组件的入参：规则里 `props` 那一格垫底，本页那几份（`frontMatter` / `value` /
 `content`）盖在上面。
 
@@ -153,8 +246,9 @@ function expectedShape(match: ComponentPageMatch): string {
 一视同仁 —— 值从模块导出那份来的也一样点名（`source: 'frontMatter'` 那条规则不读模块，自然也
 不为它打这一句）。
 
-多把键同时命中是合法写法（显式选渲染器 + 触发键给 spec 地址、同页并列多把优先级夹具都算），
-按表的顺序取最前那条，不告警；只有形状写歪才提示。
+多把键同时命中是合法写法（显式选渲染器 + 触发键给 spec 地址、同页并列多把显式渲染器键都算），
+不告警；同组多把显式渲染器键会由 `resolveComponentPage()` 合成一组标签页，不是丢弃后面的键。
+只有形状写歪才提示。
 
 页面地址带在每条里：同一毛病的两页各打一条，不带地址就会把后面那页吞掉。
 */

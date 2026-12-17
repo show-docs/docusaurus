@@ -445,8 +445,9 @@ Markdown」都是给读文档的人用的，照旧保留（实测各 3 颗）。
 ## 状态：已接入站点，浏览器里那两份文档都真渲染
 
 `docusaurus.config.mjs` 的 `plugins` 里装了本包与 `theme-component-page`（不装 `theme-iframe` 也
-照常渲染）；同页写中多把框键时谁先命中看站点 component-page 那一列 `rules` 的顺序，本层那条 `scalar`
-在那一列里排在最前（`componentPage` 那条站点自己的规则之后）。站点根的 `package.json` 声明了
+照常渲染）；同页把几个 API 渲染器的显式键同写时，标签页与默认渲染器都看站点
+component-page 那一列 `rules`：本层那条 `scalar` 在那一列里排在最前（`componentPage` 那条
+站点自己的规则之后），所以它是默认渲染器；不同组或整页接管的规则之间也按那一列先判。站点根的 `package.json` 声明了
 `"@show-docs/docusaurus-theme-scalar": "workspace:^"`。`pnpm build`、`pnpm verify:chain` 与
 `pnpm test:e2e` 都绿（51 条用例，五条是这一层的），层栈里能看到 `packages/theme-scalar/theme`
 （只剩 `ScalarView` 那一格）。

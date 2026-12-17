@@ -137,6 +137,13 @@ export type ComponentPageRule = ComponentPageRuleDeclaration & {
   一个成员时不出现标签页，直接渲染它。声明里写 `variants` 会在配置期红（它没有可手写的语义）。
   */
   variants?: readonly ComponentPageVariant[]
+  /**
+  这条规则指向的组件登记在某个可切换渲染器组里时，由配置期填上的组身份与标签；不是手写格。
+  浏览器侧用它把同一组里多把**显式渲染器键**同时命中的页面合成一组标签页（顺序按规则表，
+  第一条是默认渲染器），而不是只留排在最前的那一把。
+  */
+  group?: string
+  label?: string
 }
 
 /** 命中那把键写下的值：`boolean` 恒为 `true`，`value` 是那串非空文本，`options` / `any` 是写下的那一格。 */

@@ -86,7 +86,7 @@ function assertNoLegacyPages(options: ComponentPageThemeOptions): void {
 命中就把整个 `DocItem` 换成那个组件，`render: 'iframe'` 时换成一个指向 `./frame-route.ts`
 那条通用框内路由的框（`theme-iframe` 那一份不参与，卸载它也照常可用）。
 
-那张表有两个来源，站点自己那一列排前面（表的顺序就是命中优先级）：站点配置里的 `components`
+那张表有两个来源，站点自己那一列排前面（表的顺序就是默认落点优先级，也是同组标签页的顺序）：站点配置里的 `components`
 与 `rules`，和装着的插件各自在自己的 `loadContent()` 里交回的 `{ componentPage }`
 （官方 `allContent` 把各插件的 content 汇到一起，本层在 `allContentLoaded` 里读；约定、
 边界与合成算法都在 `./contribute.mts`）。

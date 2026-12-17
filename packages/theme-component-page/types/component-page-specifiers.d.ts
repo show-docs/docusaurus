@@ -17,7 +17,8 @@ declare module '@generated/theme-component-page/registry' {
   表里的一条：一条补明缺省的规则，`page` 那一侧还带上它那个组件。
 
   `component` 那一格在两侧都是**登记名**：这一份把它铺成真的组件，`frame-registry` 那一份按它
-  查组件。表的**顺序 = 命中优先级**（怎么排出来的记在 `src/contribute.mts`）。
+  查组件。表的**顺序 = 默认落点优先级**（同组多把显式渲染器键合成标签页时也是标签页的
+  顺序、第一条是默认渲染器；怎么排出来的记在 `src/contribute.mts`）。
   */
   export const rules: readonly (
     | (import('./component-page.ts').ComponentPageRule & {

@@ -56,11 +56,11 @@ oas3: /openapi-redoc.yaml
   标签之外是空的，框内那份 html 也一样；要看结果得 `pnpm build && pnpm serve`。
 - 命中的是文档页，站点的侧栏仍然在那一列里（框只占正文那一格）。要连侧栏一起让位，用 `iframe:` 那一层。
 
-同一页同时写几把键时，赢的是**站点那份 `rules` 清单里排前面的那一条**（本站的顺序见
-`docusaurus.config.mjs`：`scalar` → `redoc` → `stoplight` → `iframe`），与各包在 `plugins` 里的声明
-先后无关。先后这一件事的用例见 `test/e2e/features/frame-precedence.feature`。
+同一页写同组好几把显式渲染器键时，它们会按**站点那份 `rules` 清单的顺序**合成一排标签页
+（本站顺序见 `docusaurus.config.mjs`：`scalar` → `redoc` → `stoplight` → `iframe`，第一条是
+默认渲染器），与各包在 `plugins` 里的声明先后无关。这个顺序的用例见
+`test/e2e/features/frame-precedence.feature`。
 
-只写 spec 地址（`oas3:` / `aas3:`）时，机制层还会按触发键合成组规则，页面上是一排渲染器
-标签页；这一页显式写 `redoc: true` 是为了把页面固定在 Redoc，本站 `rules` 把 `redoc` 排在
-那些触发规则之前。标签页版本见
-[多个渲染器切换示例](/theme-component-page/docs/renderer-switch-demo)。
+只写 spec 地址（`oas3:` / `aas3:`）时，机制层按触发键合成组规则，页面上也是一排渲染器标签页
+（成员按登记名排）；这一页只显式写了一把 `redoc: true`，所以页面固定在 Redoc、不出标签栏。
+标签页版本见 [多个渲染器切换示例](/theme-component-page/docs/renderer-switch-demo)。

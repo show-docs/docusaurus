@@ -93,7 +93,7 @@ const ruleOf = (key: string, id: string): Record<string, unknown> => ({
   component: id,
 });
 
-/** 表里那几把键，按表的顺序读 —— 顺序就是命中优先级，所以这一格是要钉的东西。 */
+/** 表里那几把键，按表的顺序读 —— 顺序就是默认落点优先级，所以这一格是要钉的东西。 */
 const keysOf = (table: Pick<RuleTable, 'entries'>): string[] =>
   table.entries.map((entry) => entry.key);
 
@@ -563,6 +563,8 @@ describe('buildRuleTable：组件登记的 group 按 triggers 合成可切换的
     expect(oas3.render).toBe('iframe');
     expect(oas3.match).toBe('value');
     expect(oas3.source).toBe('frontMatter');
+    expect(oas3.group).toBe('api');
+    expect(oas3.label).toBe('Redoc');
     expect(oas3.variants).toEqual([
       { id: 'redoc', label: 'Redoc' },
       { id: 'scalar', label: 'Scalar' },
@@ -588,6 +590,31 @@ describe('buildRuleTable：组件登记的 group 按 triggers 合成可切换的
       'redoc',
       'scalar',
       'stoplight',
+    ]);
+  });
+
+  it('成员自己的显式规则也带上组身份与标签（浏览器侧据此把同组多把显式键合成标签页）', () => {
+    const table = buildRuleTable(siteOf(undefined, []), threeRenderers());
+    const explicit = table.entries.filter((entry) =>
+      ['redoc', 'scalar', 'stoplight'].includes(entry.key),
+    );
+
+    expect(
+      explicit.map(({ key, group, label, variants }) => ({
+        key,
+        group,
+        label,
+        variants,
+      })),
+    ).toEqual([
+      { key: 'redoc', group: 'api', label: 'Redoc', variants: undefined },
+      { key: 'scalar', group: 'api', label: 'Scalar', variants: undefined },
+      {
+        key: 'stoplight',
+        group: 'api',
+        label: 'Stoplight',
+        variants: undefined,
+      },
     ]);
   });
 

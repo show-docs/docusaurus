@@ -302,8 +302,9 @@ Elements 的 `API` 外面套着它自己的 `withRouter`，那个高阶组件按
 ## 状态：已接入站点，浏览器里那两份文档都真渲染
 
 `docusaurus.config.mjs` 的 `plugins` 里装了本包与 `theme-component-page`（不装 `theme-iframe` 也
-照常渲染）；同页写中多把框键时谁先命中看站点 component-page 那一列 `rules` 的顺序，本层那条 `stoplight`
-在那一列里排在 `redoc` 之后、`iframe` 之前。站点根的 `package.json` 声明了
+照常渲染）；同页把几个 API 渲染器的显式键同写时，标签页按站点 component-page 那一列 `rules`
+的顺序排（本层那条 `stoplight` 排在 `scalar`、`redoc` 之后），不同组或整页接管的规则之间才按
+那一列先判；`iframe:` 那一把排在 `stoplight` 之后，也不参与 API 标签页。站点根的 `package.json` 声明了
 `"@show-docs/docusaurus-theme-stoplight": "workspace:^"`，本包把 theme-component-page 与
 plugin-compile-source 声明在 `peerDependencies`（各写 `workspace:^`，那份版本契约）。
 `pnpm build`、`pnpm verify:chain` 与 `pnpm test:e2e` 都绿，层栈里能看到

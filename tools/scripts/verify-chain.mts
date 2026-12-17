@@ -184,7 +184,8 @@ console.log(`
 // 外部站点的框，`render` 用缺省的 `page`；`theme-markmap` / `theme-erd` / `theme-diff`
 // 各交自己那一格视图；本站还有一条指向站点自己 `src/theme/ComponentPageDemo`
 // 的规则，写在插件选项里）。
-// 合成那张表的是机制层：站点那一列排前面（顺序 = 命中优先级），没被提过的默认规则按键名接在后面。
+// 合成那张表的是机制层：站点那一列排前面（顺序 = 默认落点优先级，同组标签页也按它排），
+// 没被提过的默认规则按键名接在后面。
 // 浏览器侧不读 `siteConfig.plugins`，所以这里看的是两份生成模块，而不是生成的浏览器配置。
 // 这一条同时钉住「本站声明的那几条真的被各包交了出来」—— 哪一层没声明或没交，表里就少一条。
 const SITE_FIRST = ['componentPage', 'scalar', 'redoc', 'stoplight', 'iframe'];
@@ -273,7 +274,7 @@ if (fs.existsSync(registryFile) && fs.existsSync(frameRegistryFile)) {
     order.length === expected.length &&
     order.every((key, index) => key === expected[index]);
   console.log(
-    `   ${orderOk ? '✅' : '❌'} 表的顺序（= 命中优先级）：${order.join(' > ') || '(无)'}`,
+    `   ${orderOk ? '✅' : '❌'} 表的顺序（= 默认落点优先级）：${order.join(' > ') || '(无)'}`,
   );
 
   if (!orderOk) {

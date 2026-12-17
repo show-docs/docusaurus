@@ -106,7 +106,7 @@ describe('normalizeSiteRules：整列通过的样子', () => {
     }
   });
 
-  it('顺序原样保留：那一串就是命中优先级', () => {
+  it('顺序原样保留：那一串就是默认落点优先级', () => {
     const items = normalizeSiteRules([
       { key: 'a', component: 'x' },
       { key: 'b', component: 'y' },

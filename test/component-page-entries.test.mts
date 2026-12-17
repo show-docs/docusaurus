@@ -4,6 +4,7 @@ import {
   componentPageProps,
   componentPageWarnings,
   matchComponentPage,
+  resolveComponentPage,
   warnComponentPages,
 } from '../packages/theme-component-page/lib/component-page.ts';
 import type {
@@ -23,8 +24,9 @@ import type {
 （手写的那格压过编译产物），而且**命中与否只看赢的那一份**，不往另一份回退；`source` 那一格
 只决定读不读第二处。
 
-表的顺序 = 优先级：一页同时命中两条时只用排在最前那条（不告警），而「写了键却没命中」绝不能静默 ——
-静默的症状是页面看着正常、配置没生效。
+表的顺序 = 默认落点优先级：整页接管规则之间同时命中时只用排在最前那条；同一组渲染器的几把
+显式键同时命中则由 `resolveComponentPage()` 按表序合成一组标签页（不告警）。而「写了键却没
+命中」绝不能静默 —— 静默的症状是页面看着正常、配置没生效。
 */
 
 /**
@@ -61,6 +63,8 @@ const oas3Group: ComponentPageRule = {
   ...ruleOf('oas3', 'value', 'frontMatter'),
   component: 'redoc',
   render: 'iframe',
+  group: 'api',
+  label: 'Redoc',
   variants: [
     { id: 'redoc', label: 'Redoc' },
     { id: 'scalar', label: 'Scalar' },
@@ -72,11 +76,34 @@ const aas3Group: ComponentPageRule = {
   ...ruleOf('aas3', 'value', 'frontMatter'),
   component: 'redoc',
   render: 'iframe',
+  group: 'api',
+  label: 'Redoc',
   variants: [
     { id: 'redoc', label: 'Redoc' },
     { id: 'scalar', label: 'Scalar' },
   ],
 };
+
+/** 组里一个渲染器的显式布尔键（如 `scalar: true`）：配置期会把组身份与标签带进那条规则。 */
+const apiExplicit = (
+  id: string,
+  label: string,
+  key = id,
+): ComponentPageRule => ({
+  ...ruleOf(key, 'boolean', 'auto'),
+  component: id,
+  render: 'iframe',
+  group: 'api',
+  label,
+});
+
+const scalarRule = apiExplicit('scalar', 'Scalar');
+const redocRule = apiExplicit('redoc', 'Redoc');
+const stoplightRule = apiExplicit('stoplight', 'Stoplight');
+
+/** 不在任何可切换渲染器组里的 `render: 'iframe'` 规则（如 `iframe:` 嵌外站页面）。 */
+const embedRule = ruleOf('iframe', 'value');
+embedRule.render = 'iframe';
 
 /** 这一页的 frontmatter 那一份（模块导出那一份在下面「两处来源」里单独写）。 */
 const fm = (frontMatter: Record<string, unknown>): ComponentPageFacts => ({
@@ -220,6 +247,126 @@ describe('matchComponentPage：source 那一格只决定读不读第二处', () 
   });
 });
 
+describe('resolveComponentPage：同组显式渲染器键合成标签页，其余仍按表序取最前', () => {
+  it('一条都没命中：交回 undefined', () => {
+    expect(
+      resolveComponentPage([booleanRule], fm({ title: 'x' })),
+    ).toBeUndefined();
+    expect(resolveComponentPage([], {})).toBeUndefined();
+  });
+
+  it('页面接管规则与不在组里的框规则：第一条命中的赢，后面的不再看', () => {
+    expect(
+      resolveComponentPage(
+        [booleanRule, valueRule],
+        fm({ report: true, embed: '/board/1' }),
+      ),
+    ).toEqual({ rule: booleanRule, value: true });
+
+    expect(resolveComponentPage([embedRule], fm({ iframe: '/404' }))).toEqual({
+      rule: embedRule,
+      value: '/404',
+    });
+  });
+
+  it('只写一把显式渲染器键：即使触发键同时命中，仍固定渲染那一个、不出标签页', () => {
+    expect(
+      resolveComponentPage(
+        [scalarRule, oas3Group],
+        fm({ scalar: true, oas3: '/openapi.yaml' }),
+      ),
+    ).toEqual({ rule: scalarRule, value: true });
+  });
+
+  it('同组多把显式渲染器键同时命中：按表序合成一组标签页，第一条是默认渲染器', () => {
+    expect(
+      resolveComponentPage(
+        [scalarRule, redocRule, stoplightRule, oas3Group],
+        fm({
+          scalar: true,
+          redoc: true,
+          stoplight: true,
+          oas3: '/openapi.yaml',
+        }),
+      ),
+    ).toEqual({
+      rule: scalarRule,
+      value: true,
+      variants: [
+        { id: 'scalar', label: 'Scalar' },
+        { id: 'redoc', label: 'Redoc' },
+        { id: 'stoplight', label: 'Stoplight' },
+      ],
+    });
+
+    // 同一个渲染器写了两把键（或表里重复出现）只算一个标签。
+    expect(
+      resolveComponentPage(
+        [
+          redocRule,
+          scalarRule,
+          apiExplicit('scalar', 'Scalar', 'scalar-again'),
+        ],
+        fm({ redoc: true, scalar: true, 'scalar-again': true }),
+      ),
+    ).toEqual({
+      rule: redocRule,
+      value: true,
+      variants: [
+        { id: 'redoc', label: 'Redoc' },
+        { id: 'scalar', label: 'Scalar' },
+      ],
+    });
+  });
+
+  it('只命中组触发键：标签页成员取那条组规则的 variants', () => {
+    expect(
+      resolveComponentPage([oas3Group], fm({ oas3: '/openapi.yaml' })),
+    ).toEqual({
+      rule: oas3Group,
+      value: '/openapi.yaml',
+      variants: oas3Group.variants,
+    });
+
+    expect(
+      resolveComponentPage([aas3Group], fm({ aas3: '/asyncapi.yaml' })),
+    ).toEqual({
+      rule: aas3Group,
+      value: '/asyncapi.yaml',
+      variants: aas3Group.variants,
+    });
+  });
+
+  it('触发键排在显式键前面：成员仍只取显式键选中的那些', () => {
+    expect(
+      resolveComponentPage(
+        [aas3Group, scalarRule],
+        fm({ aas3: '/asyncapi.yaml', scalar: true }),
+      ),
+    ).toEqual({
+      rule: aas3Group,
+      value: '/asyncapi.yaml',
+      variants: [{ id: 'scalar', label: 'Scalar' }],
+    });
+  });
+
+  it('别的组与不在组里的后续命中不参与这一排，第一条命中的那个落点说了算', () => {
+    const otherGroup = {
+      ...ruleOf('other', 'boolean'),
+      render: 'iframe',
+      group: 'other',
+      label: 'Other',
+    } as ComponentPageRule;
+
+    expect(
+      resolveComponentPage(
+        [scalarRule, { ...otherGroup, component: 'other' }, booleanRule],
+        fm({ scalar: true, other: true, report: true }),
+      ),
+    ).toEqual({ rule: scalarRule, value: true });
+  });
+});
+
 describe('componentPageProps：配置那格垫底，本页那三份盖在上面', () => {
   it('同名的键以本页那三份为准（配置盖不掉本页事实）', () => {
     const rule = ruleOf('embed', 'value', 'auto', {
@@ -344,7 +491,7 @@ describe('componentPageWarnings：写了键却没命中要给一条', () => {
     ).toEqual([]);
   });
 
-  it('一页同时命中多条：不告警，按表的顺序取最前那条', () => {
+  it('不在同一组的整页接管规则同时命中多条：不告警', () => {
     expect(
       componentPageWarnings(
         [booleanRule, valueRule],

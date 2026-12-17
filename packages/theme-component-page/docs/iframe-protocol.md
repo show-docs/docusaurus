@@ -51,13 +51,19 @@ import（`"@show-docs/docusaurus-theme-component-page": "workspace:^"`，一句�
 一张表有两个来源，在配置期合成（`src/contribute.mts`）：
 
 - **站点自己那一列**：插件选项里的 `components`（登记名 → 模块说明符）与 `rules`。**这一列的顺序就是
-  命中优先级**，本站写的是 scalar → redoc → stoplight → iframe（`docusaurus.config.mjs`）。
+  默认落点的优先级**，本站写的是 scalar → redoc → stoplight → iframe（`docusaurus.config.mjs`）。
 - **各包交回的那几列**：装着的插件各自在自己的 `loadContent()` 里交回 `{ componentPage }`
   （官方 `allContent` 把各插件的 content 汇到一起，本层在 `allContentLoaded` 里读）。
 
 没被站点那一列提过的默认规则，按**键名的固定字符串顺序**接在后面 —— 与各包在 `plugins` 里的声明先后、
-`allContent` 的枚举次序、异步完成的次序都无关。第一条命中的赢；一页写中几把键时按表的顺序取最前
-那条，多把键同时命中是合法写法（显式键 + 触发键、多渲染器组合都算），不告警。
+`allContent` 的枚举次序、异步完成的次序都无关。多把键同时命中是合法写法，不告警：
+
+- 整页接管规则（`render: 'page'`，或不在任何可切换渲染器组里的 `render: 'iframe'` 规则）
+  之间仍是第一条命中的赢；
+- **同一组渲染器**的几把显式布尔键同时命中时，不是互相争这一页，而是选中了同一页上的几个
+  渲染器：浏览器侧按表的顺序把它们合成一组标签页（顺序就是表序，第一条是默认渲染器）；同组的
+  触发键同时命中只负责让这一页落入这一组并给 spec 地址，不会把没显式选中的成员加进来。
+  只写一把显式键时仍然只渲染那一个、没有标签栏。
 
 **组规则**是默认规则里的另一条来源：组件登记写了同一个 `group` 的几个渲染器，各自用
 `triggers` 声明它接得住哪几把 frontmatter 键；本层按**每把触发键**合成一条 `key: 触发键`
@@ -87,9 +93,11 @@ OpenAPI 那一份，开发期也会告警。这一层不判断那个地址指向
 那个 `openapi` / `asyncapi` 字段分派）。
 
 显式选择某一个渲染器仍可写它自己的布尔键（`scalar: true` / `redoc: true` /
-`stoplight: true`）：站点 `rules` 里把某一把显式键排在默认触发规则之前时，那一页只渲染那个
-渲染器、没有标签栏；渲染哪份文档仍由 spec 触发键给（取第一把非空的，`oas3:` 在前）。站点
-不把显式键提前时，写了 spec 地址的页面先命中触发规则 —— 那是「装了就自动」的代价。写了显式
+`stoplight: true`）：只写一把时那一页只渲染那个渲染器、没有标签栏（即便同页的 spec 触发键
+也命中，显式选择仍把它固定在这一个）；写同组的好几把时按表的顺序合成一组标签页，第一条是
+默认渲染器（本站 `rules` 的顺序 scalar → redoc → stoplight）。渲染哪份文档仍由 spec 触发键给
+（取第一把非空的，`oas3:` 在前）。站点不把显式键提前、只写 spec 地址时，页面命中的是组触发
+规则 —— 那一页出现整组标签页，是「装了就自动」的那一格。写了显式
 布尔键却没给 spec 地址，这一页仍然换成框，框里摆的是那句「这一页没给 X 要渲染的文档」的说明，
 不是渲染器，也不是空白（夹具页 `/theme-redoc/docs/redoc-no-spec` 等三条，e2e 钉的就是这一格）。
 
@@ -110,8 +118,8 @@ OpenAPI 那一份，开发期也会告警。这一层不判断那个地址指向
 这一格有几道门禁钉着：站点那一列的校验与三种臂由 `test/component-page-config.test.mts` 钉；
 两列合成与顺序由 `test/component-page-contrib.test.mts` 钉；生成模块的形状由
 `test/component-page-registry.test.mts` 钉；各包入口交回的组件与规则由各包的
-`test/package-entries.test.mts` 钉；端到端那条「同一页写多把键时站点那一列里排前面的赢」由
-`test/e2e/features/frame-precedence.feature` 钉。真实 build 里「那几条规则真的进了生成模块」由
+`test/package-entries.test.mts` 钉；端到端那条「同组多把显式渲染器键合成标签页、表序第一条是默认渲染器」与其余整页接管规则
+仍按表序取最前那条，由 `test/e2e/features/frame-precedence.feature` 钉。真实 build 里「那几条规则真的进了生成模块」由
 `tools/scripts/verify-chain.mts` 读那份生成模块钉 —— 少了哪一层或交出的形状变了会判红，
 而不是静默退化成「什么都没装」。
 

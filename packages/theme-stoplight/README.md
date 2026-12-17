@@ -42,16 +42,17 @@ export default {
 
 本层在自己的 `loadContent()` 里交回一对条目（`{ componentPage: { components, rules } }`：组件
 `@theme/StoplightView` 登记成 `stoplight`，规则 `{ key: 'stoplight', match: 'boolean', render: 'iframe' }`），
-不必再抄进站点配置。站点 `plugins` 里那一列的先后**不**决定同一页多把键时谁赢 —— 那个顺序看
-站点 component-page 的 `rules` 那一列（写法见
+不必再抄进站点配置。站点 `plugins` 里那一列的先后**不**决定同一页多把键时谁赢还是标签页顺序 ——
+那个顺序看站点 component-page 的 `rules` 那一列（写法见
 [component-page 的 README](../theme-component-page/README.md)）。
 
 那条组件登记还写着 `group: 'api'`、`label: 'Stoplight'` 与 `triggers: ['oas3']`：与
 `theme-scalar`、`theme-redoc` 同一组，但本层只接 OpenAPI。页面只写 spec 地址
 （`oas3: /openapi.yaml`）就自动命中这一组；三个包都装着时出现一排渲染器标签页，可以在三者之间
 切换，站点配置里不必列成员（`aas3:` 那一页的标签页里没有 Stoplight）。只装本包时直接渲染
-Stoplight，没有标签栏。单独要 Stoplight 时写 `stoplight: true`，并把 `stoplight` 排在站点
-`rules` 的默认触发规则之前，那一页就不会出现标签页。
+Stoplight，没有标签栏。单独要 Stoplight 时写 `stoplight: true`；只写这一把显式键时那一页只渲染
+Stoplight、不出现标签页（同页写同组好几把显式渲染器键时按站点 `rules` 的顺序合成标签页，
+`stoplight` 排在最前就让 Stoplight 当默认渲染器）。
 
 ### 写 frontmatter
 
@@ -67,7 +68,7 @@ oas3: /openapi.yaml
 `aas3:` 不是本层的触发键（本层只接 OpenAPI），只写它不会命中这一层。
 
 要和另两个 API 渲染器一起切换，就这样写；只装本包时直接渲染 Stoplight，没有标签栏。要固定
-Stoplight 就再加 `stoplight: true`，并让站点 `rules` 把 `stoplight` 排在默认触发规则之前。
+Stoplight 就再加 `stoplight: true`（只写这一把显式键就不再出现标签栏）。
 显式键本身只说「这一层接这一页」，不给地址；只写显式键、没给 spec 地址时框照挂，框里摆本层
 那句说明。命中后整页换成 iframe，不保留文档正文外壳，也不渲染别的层挂在正文上方那些东西。
 框里只接**文档地址**这一种入参，不支持传入内联文档。

@@ -396,6 +396,12 @@ function specifierOf(
   return {
     ...rule,
     specifier: component.specifier,
+    // 规则指向的组件登记在某个可切换渲染器组里时，把组身份与标签带进产物：浏览器侧据此把
+    // 同一组里同时命中的多把显式渲染器键合成一组标签页（顺序按规则表）。
+    ...(component.group !== undefined && {
+      group: component.group,
+      label: component.label,
+    }),
     ...(variants !== undefined && { variantSpecifiers: variants }),
   };
 }
