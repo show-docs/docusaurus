@@ -1,6 +1,6 @@
 {
   "name": "@show-docs/docusaurus-theme-stoplight",
-  "version": "0.2.12",
+  "version": "0.2.13",
   "description": "Md 的 frontmatter 写 oas3: 时把该页整页换成一个同源 iframe，框里用 Stoplight Elements 渲染那份 OpenAPI 文档（与同组渲染器切换；显式 stoplight: true 可只选它）",
   "keywords": [],
   "homepage": "https://github.com/show-docs/docusaurus/tree/master/packages/theme-stoplight",
