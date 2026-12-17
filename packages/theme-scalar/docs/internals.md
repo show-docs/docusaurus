@@ -391,6 +391,9 @@ Scalar 的正文区按需挂载：视口之下还没滚到的那几节不在 DOM
 （`listOrders` / `createOrder` / `getOrder`）。实测它是标题旁 `div.flex.flex-wrap.gap-1` 里的一颗
 `div`，e2e 那句按「整段文案正好等于 `createOrder`」认，把代码示例里那几个同样出现的字排除掉。
 
+**侧栏徽标也打开**：`showBadgesInSidebar: true`（厂商默认 `false`），文档里写了 `x-badges` 时
+会摆在左栏的操作、webhook、tag、tag group 与模型旁。
+
 还有一格是**表态，不改行为**：`telemetry: false`。厂商默认 `true`，但实测装着的这一版（1.76.4）里
 `dist/plugins/posthog/index.js` 没有任何地方 import（不载插件就什么都不发），所以这一格现在等于
 没写；留下来是按本层的口径表一句，也是给厂商哪天默认载上时的一道防线。
@@ -523,6 +526,6 @@ component-page 那一列 `rules`：本层那条 `scalar` 在那一列里排在�
 没实测到的：GraphQL 那一种入口；Scalar 的 `hideModels` 那一类配置项没有逐条验，
 本层只用了 `agent`、`darkMode`、`documentDownloadType`、`forceDarkModeState`、`hideClientButton`、
 `hideDarkModeToggle`、`hideTestRequestButton`、`localization`、`mcp`、`onSidebarClick`、
-`showDeveloperTools`、`showOperationId`、`telemetry`、`url` 这十四格。其中每一条
+`showBadgesInSidebar`、`showDeveloperTools`、`showOperationId`、`telemetry`、`url` 这十五格。其中每一条
 都对着 `@scalar/types` 那份 `api-reference-configuration` 的 schema 与装好的
 `@scalar/api-reference` 里读它的那一处核过，不是照着别的版本的文档抄的。
