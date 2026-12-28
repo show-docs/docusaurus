@@ -322,10 +322,18 @@ describe('边界与降级', () => {
 
   it('解析期把层目录登记进 resolveContext.contextDependencies（webpack 5.114 解析缓存失效所需）', async () => {
     const { a, b, c, s } = makeChain(site);
+    const missing: ThemeLayer = {
+      name: 'gone',
+      owner: path.join(site.root, 'layers', 'gone'),
+      kind: 'plugin',
+      exists: false,
+    };
     const tapAsync = vi.fn();
 
     const apply = (registerContextDependencies?: boolean) => {
-      const r = resolverFor([a, b, c, s], { registerContextDependencies });
+      const r = resolverFor([a, b, c, s, missing], {
+        registerContextDependencies,
+      });
       r.apply({
         getHook: (name: string) => ({ name, tapAsync }),
         doResolve: vi.fn((...args: unknown[]) =>
