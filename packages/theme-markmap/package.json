@@ -33,10 +33,10 @@
   },
   "dependencies": {
     "@docusaurus/utils": "catalog:",
-    "@markmap/core": "^1.1.1",
-    "@markmap/parse": "^1.1.1",
-    "@markmap/toolbar": "^1.1.1",
-    "@markmap/view": "^1.1.1"
+    "@markmap/core": "^1.2.0",
+    "@markmap/parse": "^1.2.0",
+    "@markmap/toolbar": "^1.2.0",
+    "@markmap/view": "^1.2.0"
   },
   "peerDependencies": {
     "@docusaurus/theme-common": "catalog:",

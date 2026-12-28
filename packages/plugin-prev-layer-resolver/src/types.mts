@@ -40,9 +40,11 @@ export interface ResolveRequestLike {
   context?: unknown;
 }
 
-/** 解析上下文：只用到 `stack`（这条路走过没有） */
+/** 解析上下文：`stack`（这条路走过没有）与 bundler 收集的上下文依赖集合 */
 export interface ResolveContextLike {
   stack?: unknown;
+  /** webpack / rspack 在解析期收集的上下文依赖集合（两边都提供 `add`） */
+  contextDependencies?: { add(dir: string): void };
 }
 
 /** webpack 内联类型描述的那些值没有公共类型，形状兼容即可 */

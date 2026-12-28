@@ -81,8 +81,8 @@ Scalar 就再加 `scalar: true`（只写这一把显式键就不再出现标签�
 本包没有插件选项。Scalar 的渲染参数集中在
 `components/scalar-ui.tsx`：界面语言为简体中文
 （`localization.locale: 'zh-cn'`），并关闭了 Test Request、Ask AI、暗色切换、正文顶上那一格
-下载、左栏底部的 MCP 与 API client 入口。操作栏里的「打开方式」（Open in）在厂商配置里没有开关，
-由包内样式表收掉（无论 spec 地址是否公网可达都不显示）。语言值要使用 Scalar 内置的小写连字符 id
+下载、左栏底部的 MCP 与 API client 入口，以及操作栏里的「打开方式」（Open in，
+1.89.0 的 `hideOpenInAiLinks: true`；无论 spec 地址是否公网可达都不生成）。语言值要使用 Scalar 内置的小写连字符 id
 （例如 `zh-cn`，不是 `zh-CN`）。字体自 1.85 起由厂商固定为系统字体栈，不再向
 `fonts.scalar.com` 取字体，本层因此不再配置；e2e 仍在两处钉住这一点。
 

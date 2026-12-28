@@ -156,11 +156,14 @@ export default {
     const resolverPlugin = new PrevLayerResolverPlugin({ layers, logger });
     // 两支都要：把层目录登记成引用方的上下文依赖，见「层目录的上下文依赖」
     const watch = { module: { rules: [layerWatchRule(layers)] } };
-    if (utils.currentBundler.name === 'rspack')
+
+    if (utils.currentBundler.name === 'rspack') {
       return {
         ...watch,
         plugins: [new PrevLayerResolveTapPlugin(resolverPlugin)]
       };
+    }
+
     // 只返回自己新增的那一个：官方 `applyConfigureWebpack` 用 webpack-merge 拼接，
     // 数组默认策略是 **concat**。写成 `[resolverPlugin, ...已有]` 会让已有的 resolver
     // 被复制一份、实例化两次（实测 `[别人, resolver, 别人]`）。
@@ -343,6 +346,14 @@ self-time 12.1ms（噪声级）；client 与 server（SSG）两轮、`import()` 
 `this.addContextDependency(层目录)`。规则的 `include` 用「层目录前缀 + 尾分隔符」判定，
 分隔符口径与 `src/resolve.mts` 的 `toPosix` 同一把（`theme` 不会误命中 `theme-outer`）；
 层栈为空时整条规则不注册 —— 没有目录可登记。
+
+**解析期再登记一份**（`src/resolver.mts` 的 `apply`）：webpack 5.114 起 `ResolverCachePlugin`
+会按快照缓存**解析失败**的结果，而那份快照只认 `resolveContext.contextDependencies`，看不到
+loader 加在模块上的上下文依赖 —— 于是层里新增组件时 watcher 明明重编了，缓存的那条
+`Module not found` 仍被复用（实测 5.113 绿、5.114.0～5.114.4 红）。入口 `resolve` hook 里对
+`@theme-prev/*` 再把层目录 `.add()` 进 `resolveContext.contextDependencies`，webpack / rspack
+两边的 `LazySet` 都提供这个方法，两条失效通路就都覆盖了。反向对照用
+`registerContextDependencies: false` 把这一份同 loader 规则一起关掉。
 
 **为什么是 loader，不是 `beforeResolve` 里 push 依赖**：实测过——在 `beforeResolve` 里往
 `resolveData.fileDependencies` / `missingDependencies` 写路径，watch 与持久缓存**都不采信**；

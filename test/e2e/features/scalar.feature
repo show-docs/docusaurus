@@ -37,14 +37,15 @@ Feature: theme-scalar
     And 站点自己的那几处样式不被 Scalar 改写
     And 浏览器里没有运行期错误
 
-  # 本地那一句「没有打开方式」是厂商按 spec 地址可达性算出来的，收之前也成立。这一条把页面挂在
-  # 公开域名下（请求由 Playwright 转回本地同一份服务），厂商于是会渲染那颗按钮；本层样式表把它
-  # 连外层那一格一起收成不可见。判据先钉 DOM 里的 3 颗（负控：样式没写就看得见），再钉可见数 0。
-  Scenario: 公开地址下「打开方式」也收掉
+  # 本地那一句「没有打开方式」是厂商按 spec 地址可达性算出来的，不配本层开关时也成立。这一条把
+  # 页面挂在公开域名下（请求由 Playwright 转回本地同一份服务）：厂商于是会渲染那颗按钮（1.88.1 实测
+  # 3 颗 —— 这是负控），而 1.89.0 起本层用配置 `hideOpenInAiLinks: true` 配合 `mcp.disabled: true`
+  # 让 `Operation.vue` 的 `hasOpenIn` 为 false，按钮与外层 span 都不生成（DOM 0 颗）。
+  Scenario: 公开地址下「打开方式」也不生成
     Given 我用公开域名打开 scalar 示例页
     Then Scalar 在框里接管了这一屏，读的是本站那份 yaml
     When 我点开 Scalar 左栏里的新建订单那条接口
-    Then 公开地址下「打开方式」在 DOM 里但不显示
+    Then 公开地址下「打开方式」不生成
     And 浏览器里没有运行期错误
 
   # 能发给别人的是**外层**那条地址：`/theme-scalar/docs/scalar-demo#tag/orders/POST/orders`（Scalar 自己那串 id

@@ -86,6 +86,12 @@ export function ScalarUI(props: ScalarUIProps) {
       // 那颗重复、还会把选择写进 `localStorage` 的按钮。厂商的渲染条件是
       // `!hideDarkModeToggle && !forceDarkModeState`，两格任何一条都会收掉它，这一条是明说意图的那一条。
       hideDarkModeToggle: true,
+      // 「打开方式」（Open in）菜单里指向 ChatGPT / Claude / Perplexity / Grok / Cursor 的第三方
+      // AI 链接：1.89.0 新增 `hideOpenInAiLinks`（厂商默认 false）。本层不把接口递给站外对话工具，
+      // 也不让本地与线上两个形状 —— 原先靠 `scalar-ui.css` 收 `.operation-open-in` 那两格，
+      // 现在改用厂商配置：配合 `mcp.disabled: true`（`mcpUrl` 为空），`Operation.vue` 的
+      // `hasOpenIn` 为 false，按钮与外层 span 都不生成（公开地址下也一样）。
+      hideOpenInAiLinks: true,
       // 每条接口请求条上那颗「Test Request」（1.88.0 起可见文案是 operation.test 的「测试」，
       // 无障碍名仍以 operation.testRequest 的「测试请求」开头）：它真的把请求发出去，读的是文档里那条 server 地址。这是一份
       // **文档**站点，凭据与 CORS 都不在这一层的承诺里，所以收掉（厂商那一路：这颗与正文的鉴权选择器同源，

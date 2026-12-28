@@ -25,7 +25,7 @@ catalog:
   '@docusaurus/types': '^3.10.2'
   '@docusaurus/utils': '^3.10.2'
   react: '~18.3.1'
-  webpack: '^5.113.0'
+  webpack: '^5.114.4'
 
 # `@stoplight/mosaic` 把 `@types/react: ^17` 写成**依赖**（不是 peer），于是同一张图里能同时存在
 # 17 与 18 两份 `@types/react`。Docusaurus 那一串包按 peer 分组存放，peer 里就有这一格，

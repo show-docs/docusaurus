@@ -76,9 +76,20 @@ export default function theme(): Plugin {
       // 照 `plugin-prev-layer-resolver` 的口径**只返回自己新增的那一格**（返回整个 config 会被
       // webpack-merge 把数组 concat 翻倍，理由记在它的维护者文档
       // `packages/plugin-prev-layer-resolver/docs/internals.md`）。
+      // redoc 3.4.2 的 bundle 在服务端那支 Worker 分支里用了 `import.meta.dirname`，
+      // webpack 客户端解析时把它替成 mock 并报一条 ModuleParseWarning。那一支浏览器里跑不到，
+      // 按「模块 + 消息」两条同时匹配按住这一条（别处真出了同名告警照旧报）。
       return isServer
         ? {}
-        : { resolve: { fallback: { worker_threads: false } } };
+        : {
+            resolve: { fallback: { worker_threads: false } },
+            ignoreWarnings: [
+              {
+                module: /[\\/]redoc[\\/]bundles[\\/]redoc\.js$/,
+                message: /"import\.meta\.dirname" is used and has been mocked/,
+              },
+            ],
+          };
     },
   };
 }

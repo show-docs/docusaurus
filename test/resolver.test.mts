@@ -10,8 +10,8 @@ import {
   tick,
   warnSink,
   withFixedTarget,
-  type ThemeLayer,
 } from './helpers.mts';
+import type { ThemeLayer } from './helpers.mts';
 
 type FixtureSite = ReturnType<typeof makeFixtureSite>;
 
@@ -24,6 +24,7 @@ function makeChain(site: FixtureSite) {
   const b = site.layer('b', { Logo: '' });
   const c = site.layer('c', { Logo: '' });
   const s = site.siteLayer({ Logo: '', OnlyA: '' });
+
   return { a, b, c, s, layers: [a, b, c, s] };
 }
 
@@ -59,6 +60,7 @@ describe('@theme-prev/X：每层拿到「紧邻下面那一层」', () => {
       [b.owner, logo(a)],
       [a.owner, null], // 最内层下面没人 → 交回官方解析（真实报 Module not found）
     ];
+
     for (const [owner, expected] of cases) {
       const got = r.resolveTarget({
         request: '@theme-prev/Logo',
@@ -106,6 +108,7 @@ describe('官方别名完全不受影响', () => {
   it('@theme / @theme-original / @theme-init 一律不改写', () => {
     const { a, b, c, s } = makeChain(site);
     const r = resolverFor([a, b, c, s]);
+
     // 官方三个别名、无关 specifier、以及「前缀后没有组件名」的写法，一律不消费
     for (const spec of [
       '@theme/Logo',
@@ -167,6 +170,7 @@ describe('边界与降级', () => {
     const a = site.layer('q-a', { Logo: '' });
     const b = site.layer('q-b', { Logo: '' });
     const r = resolverFor([a, b]);
+
     // 官方别名对 `@theme/Logo?raw` 一样生效并保留尾部 ⇒ 尾部不属于组件名，但属于落点。
     // 尾部里带 `//`（URL）或反斜杠（Windows 路径）也一样：安全校验只该看裸名，否则
     // `?url=https://…` 里的空段、`?path=C:\…` 里的反斜杠会把整条请求误拒成不安全。
@@ -177,7 +181,7 @@ describe('边界与降级', () => {
       '#frag',
       '?url=https://cdn.example.com/a.png',
       String.raw`?path=C:\icons\a.svg`,
-    ])
+    ]) {
       expect(
         r.resolveTarget({
           request: `@theme-prev/Logo${tail}`,
@@ -185,6 +189,7 @@ describe('边界与降级', () => {
         })?.target,
         `tail=${tail}`,
       ).toBe(logo(a) + tail);
+    }
   });
 
   it('嵌套主题层时按最长前缀判定导入者归属', () => {
@@ -275,12 +280,15 @@ describe('边界与降级', () => {
       string,
       { name: string; tapAsync: typeof tapAsync }
     >();
+
     const getHook = (name: string) => {
       hooked.push(name);
       const hook = hooks.get(name) ?? { name, tapAsync };
       hooks.set(name, hook);
+
       return hook;
     };
+
     const resolver = { getHook, doResolve };
     r.apply(resolver as never);
     // 出口必须先取（能力自检就是取出口这一次调用），入口 hook 必须是 resolve
@@ -312,6 +320,60 @@ describe('边界与降级', () => {
     expect(callback).toHaveBeenCalledWith(null, { path: logo(c) });
   });
 
+  it('解析期把层目录登记进 resolveContext.contextDependencies（webpack 5.114 解析缓存失效所需）', async () => {
+    const { a, b, c, s } = makeChain(site);
+    const tapAsync = vi.fn();
+
+    const apply = (registerContextDependencies?: boolean) => {
+      const r = resolverFor([a, b, c, s], { registerContextDependencies });
+      r.apply({
+        getHook: (name: string) => ({ name, tapAsync }),
+        doResolve: vi.fn((...args: unknown[]) =>
+          (args.at(-1) as (e: null, r: unknown) => void)(null, null),
+        ),
+      } as never);
+
+      return tapAsync.mock.calls.at(-1)![1] as (
+        req: unknown,
+        ctx: unknown,
+        cb: (e?: unknown) => void,
+      ) => void;
+    };
+
+    const request = {
+      request: '@theme-prev/Logo',
+      context: { issuer: logo(s) },
+    };
+
+    // 默认登记全部存在的层目录；非 @theme-prev/* 与不存在的不登记
+    const dirs = new Set<string>();
+    apply()(
+      request,
+      { contextDependencies: { add: (dir: string) => dirs.add(dir) } },
+      vi.fn(),
+    );
+    await tick();
+    expect(dirs).toEqual(new Set([a.owner, b.owner, c.owner, s.owner]));
+
+    dirs.clear();
+    apply()(
+      { ...request, request: '@theme/Logo' },
+      { contextDependencies: { add: (dir: string) => dirs.add(dir) } },
+      vi.fn(),
+    );
+    await tick();
+    expect(dirs.size).toBe(0);
+
+    // 反向对照：关掉开关后不登记
+    apply(false)(
+      request,
+      { contextDependencies: { add: (dir: string) => dirs.add(dir) } },
+      vi.fn(),
+    );
+    await tick();
+    expect(dirs.size).toBe(0);
+  });
+
   it.each([
     [
       'doResolve 抛错',
@@ -332,6 +394,7 @@ describe('边界与降级', () => {
     const tapAsync = vi.fn();
     const doResolve = vi.fn((...args: unknown[]) => {
       const cb = args.at(-1) as (e: unknown, r: unknown) => void;
+
       return fail(cb);
     });
     r.apply({
@@ -391,12 +454,14 @@ describe('告警口径：同一句话只报一次、不刷屏', () => {
     const a = site.layer('a', { Logo: '' });
     const warn = vi.fn();
     const r = new PrevLayerResolverPlugin({ layers: [a], logger: { warn } });
+
     for (let i = 0; i < 2000; i += 1) {
       r.resolveTarget({
         request: '@theme-prev/Logo',
         issuer: path.join(site.root, 'elsewhere', `m${i}.js`),
       });
     }
+
     // 5 条采样 + 按量级补报的汇总（折叠 1 / 10 / 100 / 1000 各一次），远小于 2000
     // 上界用 `<=` 而不是 `===` 是有意的：这里量的是「防刷屏生效了」，不是汇总行的条数
     // —— 条数由下面两条断言逐字钉住（`另有 1 条` / `另有 1000 条`），再数一遍调用次数
@@ -423,8 +488,11 @@ describe('告警口径：同一句话只报一次、不刷屏', () => {
       logger: { warn: warn2 },
     });
     const issuer = path.join(site.root, 'elsewhere', 'Logo', 'index.js');
-    for (let i = 0; i < 10; i += 1)
+
+    for (let i = 0; i < 10; i += 1) {
       r2.resolveTarget({ request: '@theme-prev/Logo', issuer });
+    }
+
     const texts = warn2.mock.calls.map((c) => String(c[0]));
     expect(new Set(texts).size).toBe(texts.length);
     expect(texts.filter((t) => t.includes('不在任何主题层内'))).toHaveLength(1);
@@ -434,12 +502,15 @@ describe('告警口径：同一句话只报一次、不刷屏', () => {
     const a = site.layer('warn-unsafe', { Logo: '' });
     const warn = vi.fn();
     const r = new PrevLayerResolverPlugin({ layers: [a], logger: { warn } });
+
     // 200 个**不同**的坏名字：按完整消息去重会出 200 行（消息里带用户写的组件名）
-    for (let i = 0; i < 200; i += 1)
+    for (let i = 0; i < 200; i += 1) {
       r.resolveTarget({
         request: `@theme-prev/../evil-${i}/Logo`,
         issuer: path.join(a.owner, 'Logo', 'index.js'),
       });
+    }
+
     // 5 条采样 + 按量级补报的汇总（折叠 1 / 10 / 100 各一次），远小于 200
     expect(warn.mock.calls.length).toBeLessThanOrEqual(9);
     const all = warn.mock.calls.map((c) => String(c[0])).join('\n');
@@ -508,13 +579,16 @@ describe('缺陷回归', () => {
     const logoLayer = site.layer('a-summary', { Logo: '' });
     const { warns, logger } = warnSink();
     const r = new PrevLayerResolverPlugin({ layers: [logoLayer], logger });
+
     // 前 5 条同文本重复 → 去重集合已存着汇总那句同款文案（`summarize(1)` 拼出来正是它）
-    for (let i = 0; i < 5; i += 1)
+    for (let i = 0; i < 5; i += 1) {
       r.warnSample(
         'issuer-not-in-any-layer',
         'same message',
         (n) => `另有 ${n} 条已被折叠`,
       );
+    }
+
     expect(warns, '同上一条消息重复 5 次只报一次').toHaveLength(1);
     const folded = warns.length;
     r.warnSample(
@@ -540,15 +614,19 @@ describe('缺陷回归', () => {
     const ladder = (tag: string): string[] =>
       warns.filter((w) => w.startsWith(`${tag}:`));
 
-    for (let i = 0; i < 10005; i += 1)
+    for (let i = 0; i < 10005; i += 1) {
       r.warnSample('one', `m-${i}`, (n) => `F:${n}`);
+    }
+
     expect(ladder('F')).toEqual(['F:1', 'F:10', 'F:100', 'F:1000', 'F:10000']);
     // 告警次数是 O(log N)：10005 条告警也只有 10 行
     expect(warns.length).toBe(10);
 
     // 新类别只折叠 6 条也必须有汇总（不被上一类推高的门槛压住）
-    for (let i = 0; i < 6; i += 1)
+    for (let i = 0; i < 6; i += 1) {
       r.warnSample('cat-b', `b-${i}`, (n) => `B:${n}`);
+    }
+
     expect(ladder('B'), '新类别的折叠汇总必须告警').toEqual(['B:1']);
   });
 
@@ -609,6 +687,7 @@ describe('诊断文案与判等字段的兜底（每一侧都可断言）', () =
     // 否则「改写炸了」只剩一句「已交回官方解析」。
     const inner = site.layer('inner-y', { Logo: '' });
     const outer = site.layer('outer-y', { Logo: '' });
+
     for (const thrown of [
       new Error('as-error'),
       'as-string',
@@ -622,9 +701,11 @@ describe('诊断文案与判等字段的兜底（每一侧都可断言）', () =
         getHook: (name: string) => ({ name, tapAsync }),
         doResolve,
       } as never);
+
       r.resolveTarget = () => {
         throw thrown;
       };
+
       const handler = tapAsync.mock.calls[0]![1] as (
         req: unknown,
         ctx: unknown,

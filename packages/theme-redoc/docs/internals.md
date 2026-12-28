@@ -386,7 +386,7 @@ iframe-protocol 的「四个方向各走一条路」一节。**那条框内路�
 ## AsyncAPI 3：换一把 spec 键，同一份渲染路径
 
 `aas3:` 与 `oas3:` 是同一组 spec 键（`oas3:` 摆 OpenAPI、`aas3:` 摆 AsyncAPI 3），本层拿到的都
-只是一个地址，判据在厂商那边：Redoc 3 认文档里 `asyncapi:` 那一格（`redoc@3.3.0` 的 bundle 里有
+只是一个地址，判据在厂商那边：Redoc 3 认文档里 `asyncapi:` 那一格（`redoc@3.4.2` 的 bundle 里有
 `asyncapi.startsWith('3.')` 这一格，`SpecType` 枚举是 `'openapi' | 'asyncapi' | 'graphql'`）。
 它们同时是本层组件登记里的 `triggers`：页面只写其中一把时，`theme-component-page` 会合成组规则
 并摆出标签页（AsyncAPI 那一页里没有 Stoplight，它只接 `oas3`）。

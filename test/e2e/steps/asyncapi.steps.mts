@@ -202,7 +202,11 @@ Redoc 那一层是它自己的路由（`react-router`）报的，Scalar 那一�
 （与 OpenAPI 那一族同一个规矩）。
 */
 Then('Redoc 的详情面板换成那条通道，外层地址也跟着换', async ({ page }) => {
-  const channelHeading = redocRoot(page).locator('h3', { hasText: '订单创建' });
+  // redoc 3.4 把通道详情标题从 h3 改成了 h2（且标题里带了锚点链接，无障碍名变成
+  // 「link to 订单创建 订单创建」）；认 h2/h3 这两级标题，不钉具体级别与锚点文案
+  const channelHeading = redocRoot(page).locator('h2, h3', {
+    hasText: '订单创建',
+  });
   await expect(channelHeading, '通道详情没渲染出来').toBeVisible();
   await expect(channelHeading).toContainText('订单创建');
   await expect(page).toHaveURL(

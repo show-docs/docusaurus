@@ -337,19 +337,18 @@ Scalar 的正文区按需挂载：视口之下还没滚到的那几节不在 DOM
   `client.scalar.com` 的入口。**这一格与下面那条署名同住**：左栏底部那一整格本来就被
   `scalar-ui.css` 收成 `display: none`，所以 e2e 那句在 **DOM 那一层**判（0 颗带 MCP 字样的
   按钮或链接、0 颗 `a.open-api-client-button`），按可见性判只会量到我们自己那条 CSS。
-- **接口操作栏里的「打开方式」（Open in）**：`scalar-ui.css` 收的（`.operation-open-in` 与
-  `.operation-open-in-button` 两格一起 `display: none`）。走 CSS 是因为配置里**没有这一格**：1.88.1
-  的 schema 里 `hide*` 七条没有它，`agent.disabled` 与 `mcp.disabled` 也各管各的。厂商
-  `OpenInButton` 的 `hasMenu` 只在文档地址公网可达时成立（`getPublicDocumentUrl`：`localhost`、私有
-  网段、保留 TLD、带凭据或密钥查询参数的地址都拒掉），所以本地本来就 0 颗；公开 `http(s)` 地址下
-  每条接口一颗（把公开主机名映射到同一份本地服务实测 3 颗，菜单把 ChatGPT / Claude / Perplexity /
-  Grok / Cursor 列出来，并把 spec 的绝对地址写进提示词）。这一格把文档递给站外对话工具，不是看
-  文档的能力，而且会让本地与线上两个形状。`mcp.disabled` 只断掉菜单里那组 MCP 安装链接
-  （`mcpServer` 那一路），按钮本身仍由文档地址决定。外层 `span.operation-open-in` 也一起收：它带着
-  竖分隔线（`::after`）与右边距，只收内层按钮会留下一条孤线；经典布局没有外层那一格时由按钮那条
-  兜住。e2e 在本地那句 0 颗之外另起一条：页面挂在公开域名 `scalar-demo.example.com` 下（请求由
-  Playwright 转回本地同一份服务），先钉 DOM 里 3 颗按钮与 3 个外层 span，再钉可见数 0 —— 把这条
-  样式注掉，那一句立刻红。
+- **接口操作栏里的「打开方式」（Open in）**：**配置收的**（`hideOpenInAiLinks: true`，配合
+  `mcp.disabled: true`；`scalar-ui.tsx`）。1.89.0 的 `api-reference-configuration` schema 新增
+  `hideOpenInAiLinks`（默认 `false`），厂商 `Operation.vue` 的 `hasOpenIn` 是
+  `!!mcpUrl || (!hideOpenInAiLinks && (!!openInPrompt || !!document['x-scalar-original-source-url']))`：
+  `mcp.disabled: true` 让 `mcpUrl` 为空、再把 `hideOpenInAiLinks` 钉成 `true`，于是按钮与带竖分隔线的
+  外层 `span.operation-open-in` 都不生成（本地与公开地址同一个形状）。1.88.1 及之前没有这一格，
+  当时只能靠 `scalar-ui.css` 把 `.operation-open-in` / `.operation-open-in-button` 收成 `display: none`；
+  那时公开 `http(s)` 地址下每条接口一颗（把公开主机名映射到同一份本地服务实测 3 颗，菜单把
+  ChatGPT / Claude / Perplexity / Grok / Cursor 列出来，并把 spec 的绝对地址写进提示词）。
+  e2e 另起一条把页面挂在公开域名 `scalar-demo.example.com` 下（请求由 Playwright 转回本地同一份服务），
+  钉 DOM 里 `.operation-open-in-button` 与 `.operation-open-in` 都是 0 颗 —— 把配置那句注掉，
+  这一句会从 0 变成 3 而红掉（负控）。
 - **正文顶上那条开发者工具栏**：配置收的（`showDeveloperTools: 'never'`）。Scalar 那一格的默认值
   是 `localhost`，判据是 `isLocalUrl(window.location.href)` —— 站点跑在 `pnpm start` 与 e2e 的本地
   服务上正好命中，于是**同一份产物在本地和线上长得不一样**。本层没有 `workspace`，那条栏真的摆出来
@@ -380,8 +379,9 @@ Scalar 的正文区按需挂载：视口之下还没滚到的那几节不在 DOM
   那一格为真时 `GenerateSdkButton` 返回空注释节点 —— **那颗按钮整个不渲染**，不止是看不见。
   本层那一格 `showDeveloperTools: 'never'` 按死了，所以不需要任何收它的 CSS（`.generate-sdk-button`
   那类规则不许再写回 `scalar-ui.css`），e2e 按数量判 0。
-  跟着的一条依赖约束：本包 `@scalar/api-reference` 的范围定在 `^1.88.1`（下限在 1.76.0 之后）——
-  装到 1.75.0 的消费者会看到那颗按钮冒出来（那一版厂商还没接 `disabled`）。
+  跟着的一条依赖约束：本包 `@scalar/api-reference` 的范围定在 `^1.89.0` —— 除了 `showDeveloperTools
+=== 'never'` 要接到 `useGenerateSdk`（1.76.0 起）之外，下限还保证 `hideOpenInAiLinks` 可用
+  （1.89.0 起），装到更低版本的消费者会看到「打开方式」冒出来。
   厂商留的另一条路仍然没有走：文档 `info` 里写 `x-scalar-sdk-installation`（`hasRenderableSdks`
   认它）也能让那颗就地消失，但它同时把客户端选择器换成「SDK 安装说明」那张卡，动的是**这份演示
   文档的内容与正文一整块**，比收一颗按钮大。
@@ -476,7 +476,7 @@ component-page 那一列 `rules`：本层那条 `scalar` 在那一列里排在�
   一起收，见「收掉的几处」一节）；6 颗代码块复制按钮与 1.88 操作栏的「复制为 Markdown」
   「复制端点 URL」各 3 颗都还在（按无障碍名认，见「收掉的几处」）；根格带着
   `lang="zh-cn" dir="ltr"`，两份文档的 `<html lang>` 仍是 `zh-Hans`；三条请求条都在，
-  localhost 下「打开方式」0 颗，公开域名下 DOM 里 3 颗按钮与 3 个外层 span 都在、被样式收成不可见；
+  localhost 与公开域名下「打开方式」都不生成（DOM 里按钮与外层 span 都是 0 颗）；
   界面是简体的（实测左栏那排是「简介」「打开搜索」「复制默认值」）；全程没有运行期错误。
 - 深链：整页加载 `/theme-scalar/docs/scalar-demo#tag/orders/POST/orders`，托管侧回 200，框里把那条接口摆出来
   （直达那一份清单钉到 `新建订单` 为止，原因见「正文按需挂载」一节）。
@@ -525,7 +525,8 @@ component-page 那一列 `rules`：本层那条 `scalar` 在那一列里排在�
 
 没实测到的：GraphQL 那一种入口；Scalar 的 `hideModels` 那一类配置项没有逐条验，
 本层只用了 `agent`、`darkMode`、`documentDownloadType`、`forceDarkModeState`、`hideClientButton`、
-`hideDarkModeToggle`、`hideTestRequestButton`、`localization`、`mcp`、`onSidebarClick`、
-`showBadgesInSidebar`、`showDeveloperTools`、`showOperationId`、`telemetry`、`url` 这十五格。其中每一条
+`hideDarkModeToggle`、`hideOpenInAiLinks`、`hideTestRequestButton`、`localization`、`mcp`、
+`onSidebarClick`、`showBadgesInSidebar`、`showDeveloperTools`、`showOperationId`、`telemetry`、`url`
+这十六格。其中每一条
 都对着 `@scalar/types` 那份 `api-reference-configuration` 的 schema 与装好的
 `@scalar/api-reference` 里读它的那一处核过，不是照着别的版本的文档抄的。

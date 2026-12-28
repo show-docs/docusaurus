@@ -181,7 +181,10 @@ async function waitFor(
   timeoutMs: number = STALE_WINDOW_MS,
 ): Promise<void> {
   for (let step = 0; step < Math.ceil(timeoutMs / POLL_MS); step += 1) {
-    if (condition()) return;
+    if (condition()) {
+      return;
+    }
+
     await sleep(POLL_MS);
   }
 }
@@ -189,7 +192,11 @@ async function waitFor(
 /** 打印一格的判据，判红时紧跟一条「往哪查」的提示；返回这一格是否成立 */
 function check(label: string, isOk: boolean, hint: string): boolean {
   console.log(`   ${isOk ? '✅' : '❌'} ${label}`);
-  if (!isOk) console.log(`      → ${hint}`);
+
+  if (!isOk) {
+    console.log(`      → ${hint}`);
+  }
+
   return isOk;
 }
 
@@ -202,6 +209,7 @@ function check(label: string, isOk: boolean, hint: string): boolean {
 */
 function observe(stats: StatsShape): ObservedRun {
   const json = stats.toJson({ all: false, errors: true, modules: true });
+
   return {
     contextDirs: Array.from(
       stats.compilation.contextDependencies?.values() ?? [],
@@ -257,15 +265,20 @@ function createFixture(tag: string) {
 
 /**
 开编译器。两支各按自己那一格接线（webpack 走 `resolve.plugins`、rspack 走模块工厂解析前的
-`beforeResolve`），判据仍是包内那一份 `resolveTarget`；`withRule` 决定交不交 `module.rules`
-那一条 —— 反向对照只关这一个开关，别的都不动。
+`beforeResolve`），判据仍是包内那一份 `resolveTarget`；`withRule` 决定交不交「层目录登记」
+（loader 那条 `module.rules` + resolver 的 `registerContextDependencies`）—— 反向对照只关这一组，别的都不动。
 */
 function createCompiler(
   bundler: Bundler,
   fixture: ReturnType<typeof createFixture>,
   withRule: boolean,
 ): WatchableCompiler {
-  const resolver = new PrevLayerResolverPlugin({ layers: fixture.layers });
+  // webpack 5.114 起解析失败也会按快照缓存，解析上下文那份登记与 loader 规则同属「层目录登记」：
+  // 反向对照两处一起关，才量得到「全没登记 ⇒ 不会重解析」。
+  const resolver = new PrevLayerResolverPlugin({
+    layers: fixture.layers,
+    registerContextDependencies: withRule,
+  });
   const rule = layerWatchRule(fixture.layers);
   const shared = {
     context: fixture.base,
@@ -322,12 +335,18 @@ async function runFixture(
         if (error) {
           clearTimeout(timer);
           reject(error);
+
           return;
         }
+
         const run = observe(stats);
         runs.push(run);
+
         // 只把**头一趟**交给调用方；之后的趟留在 `runs` 里，由第二半判据去翻
-        if (runs.length > 1) return;
+        if (runs.length > 1) {
+          return;
+        }
+
         clearTimeout(timer);
         resolve(run);
       });
@@ -342,6 +361,7 @@ async function runFixture(
 
     const after = runs.slice(baseline);
     const landed = after.find((run) => run.landsInner) ?? null;
+
     return {
       first,
       landed,
@@ -358,6 +378,7 @@ async function runFixture(
         current.close(() => resolve());
       });
     }
+
     fs.rmSync(fixture.base, { recursive: true, force: true });
   }
 }
@@ -424,6 +445,7 @@ function judge(
   }
 
   const landedOk = landed !== null && !landed.hasError;
+
   return (
     check(
       `半 B 写入 ${INNER_LANDING} 后 ${landedAfterMs}ms：${
@@ -454,12 +476,14 @@ if (!fs.existsSync(path.join(coreDist, 'layer-watch.mjs'))) {
 
 let isOk = true;
 const startedAt = Date.now();
-// 每个 bundler 先跑带规则那一格、再跑反向对照：只关 `module.rules` 那一个开关，别的都不动
+
+// 每个 bundler 先跑带登记那一格、再跑反向对照：只关「层目录登记」这一组开关，别的都不动
 for (const bundler of BUNDLERS) {
   for (const withRule of [true, false]) {
     console.log(
       `\n${bundler}${withRule ? '（带那条规则）' : '（反向对照：同一份判据，把那条规则拿掉）'}：`,
     );
+
     try {
       const outcome = await runFixture(bundler, withRule);
       isOk = judge(bundler, withRule, outcome) && isOk;

@@ -43,9 +43,16 @@ function nextSummaryThreshold(
   current: number,
   suppressed: number,
 ): number | null {
-  if (suppressed < current) return null;
+  if (suppressed < current) {
+    return null;
+  }
+
   let step = WARN_SUMMARY_BASE;
-  while (suppressed >= step) step *= WARN_SUMMARY_BASE;
+
+  while (suppressed >= step) {
+    step *= WARN_SUMMARY_BASE;
+  }
+
   return step;
 }
 
@@ -84,14 +91,20 @@ function stackHasEntry(
   name: string,
   request: string,
 ): boolean {
-  if (!stack) return false;
+  if (!stack) {
+    return false;
+  }
+
   for (
     let node = stack as StackEntryLike | undefined;
     node;
     node = node.parent
   ) {
-    if (node.name === name && node.request === request) return true;
+    if (node.name === name && node.request === request) {
+      return true;
+    }
   }
+
   return false;
 }
 
@@ -108,6 +121,11 @@ export interface PrevLayerResolverOptions {
   resolutionCacheMax?: number;
   /** realpath 缓存的上限，同上（默认 {@link REALPATH_CACHE_MAX}），也供那条判据把量收小 */
   realpathCacheMax?: number;
+  /**
+   * 是否把层目录登记进 `resolveContext.contextDependencies`（默认 true）。反向对照验证
+   * `layerWatchRule` 的失效通路时关掉它；生产路径不传。
+   */
+  registerContextDependencies?: boolean;
 }
 
 /**
@@ -124,29 +142,24 @@ export interface PrevLayerResolverOptions {
 */
 export class PrevLayerResolverPlugin {
   logger: LoggerLike;
+
   layers: ThemeLayer[] = [];
-  /**
-  带上限的 `normalizeLayerPath`，见 {@link realpathCache}。箭头属性而不是方法：它被当值传给
-  `findIssuerLayerIndex`（那里不该知道「谁在缓存」），方法形态传出去就丢了 `this`。
-  */
-  realpathOf = (p: string): string => {
-    const hit = this.realpathCache.get(p);
-    if (hit !== undefined) return hit;
-    const normalized = normalizeLayerPath(p);
-    if (this.realpathCache.size < this.realpathCacheMax)
-      this.realpathCache.set(p, normalized);
-    return normalized;
-  };
 
   /** 解析结果缓存（只存正解，key 见 {@link resolveTarget}）；上限见 {@link resolutionCacheMax} */
   resolutionCache = new Map<string, ResolvedThemeTarget>();
+
   /** 这次实例的解析缓存上限，取值口径见 {@link PrevLayerResolverOptions.resolutionCacheMax} */
   resolutionCacheMax: number;
+
+  /** 是否在解析期登记层目录（见 {@link PrevLayerResolverOptions.registerContextDependencies}） */
+  registerContextDependencies: boolean;
+
   /**
   已告警过的「不变量违规」—— 它是**真 bug 信号**（层栈推导错了），
   单独一份是为了让外部能断言「这次构建有没有出现真违规」；不承担防刷屏职责。
   */
   violations = new Set<string>();
+
   /**
   realpath 结果的缓存，**一份实例一份**（= 一次构建；为什么这个粒度够用，见 docs/internals.md
   「设计取舍」的「realpath 缓存与层栈推导都挂在实例上」）。要缓存是因为 `findIssuerLayerIndex`
@@ -154,26 +167,32 @@ export class PrevLayerResolverPlugin {
   唯一 issuer 的站点要付「层数 × 请求数」次同步 syscall（一次构建的请求是万级的）。
   */
   private realpathCache = new Map<string, string>();
+
   /** {@link PrevLayerResolverOptions.realpathCacheMax}，与 {@link resolutionCacheMax} 同一套口径 */
   private realpathCacheMax: number;
+
   /**
   告警去重集合（「同一句话别说第二遍」），与 {@link violations} 分开。**没有上限**：高基数可变内容
   （issuer 路径、用户写的组件名）必须走 {@link warnSample}，低基数罕见的失败路径才用 {@link warn}。
   */
   private warnedMessages = new Set<string>();
+
   /** 「同类告警」的计数（键是类别，不是完整消息）—— 防刷屏要的是「已说了多少条同类」 */
   private warnCounts = new Map<string, number>();
+
   /**
   每个类别「下一次补折叠汇总」的阈值（见 {@link warnSample}）。必须与 {@link warnCounts} 一样
   按类别各存一份：共用一份会让攒得最快的那类把阈值推高，后出现的类别永远报不出汇总。
   */
   private nextSummaryAtFolded = new Map<string, number>();
+
   /**
   层栈指纹（{@link resolveTarget} 的 `cacheKey` 第一段）与它对应的层栈引用：
   实例被复用到第二个层栈时，没有指纹旧键就会命中、把上一个层栈的落点当成这一个的
   答案（静默错层）。引用没变就不重算。
   */
   private layersFingerprint = '';
+
   private fingerprintedLayers: ThemeLayer[] | undefined;
 
   constructor({
@@ -181,11 +200,36 @@ export class PrevLayerResolverPlugin {
     logger = console,
     resolutionCacheMax = RESOLUTION_CACHE_MAX,
     realpathCacheMax = REALPATH_CACHE_MAX,
+    registerContextDependencies = true,
   }: PrevLayerResolverOptions = {}) {
     this.logger = logger;
     this.layers = layers;
     this.resolutionCacheMax = resolutionCacheMax;
     this.realpathCacheMax = realpathCacheMax;
+    this.registerContextDependencies = registerContextDependencies;
+    this.realpathOf = this.realpathOf.bind(this);
+  }
+
+  /**
+  带上限的 `normalizeLayerPath`，见 {@link realpathCache}。方法形态 + 构造器里 `bind(this)`：
+  它被当值传给 `findIssuerLayerIndex`（那里不该知道「谁在缓存」），不绑定就会丢 `this`；
+  同时让类成员顺序同时满足 `garou`（方法排在字段后）与 `unicorn/consistent-class-member-order`
+  （公开方法排在构造器后、私有字段后）。
+  */
+  realpathOf(p: string): string {
+    const hit = this.realpathCache.get(p);
+
+    if (hit !== undefined) {
+      return hit;
+    }
+
+    const normalized = normalizeLayerPath(p);
+
+    if (this.realpathCache.size < this.realpathCacheMax) {
+      this.realpathCache.set(p, normalized);
+    }
+
+    return normalized;
   }
 
   /**
@@ -198,14 +242,20 @@ export class PrevLayerResolverPlugin {
       Boolean(resolveComponentInLayer(layers[i], componentName));
 
     for (let i = issuerIndex - 1; i >= 0; i -= 1) {
-      if (provides(i)) return i;
+      if (provides(i)) {
+        return i;
+      }
     }
+
     return -1;
   }
 
   /** 告警（同一实例内同一句话只报一次，避免刷屏） */
   warn(message: string): void {
-    if (this.warnedMessages.has(message)) return;
+    if (this.warnedMessages.has(message)) {
+      return;
+    }
+
     this.warnedMessages.add(message);
     this.logger?.warn?.(message);
   }
@@ -225,11 +275,14 @@ export class PrevLayerResolverPlugin {
   ): void {
     const count = (this.warnCounts.get(category) ?? 0) + 1;
     this.warnCounts.set(category, count);
+
     if (count <= WARN_SAMPLE_LIMIT) {
       // 逐条报，但仍走同一份去重集合：同一条消息（同一个 issuer）只说一次
       this.warn(message);
+
       return;
     }
+
     // 超出采样上限：只在折叠数达到补报点时各报一次（1 → 10 → 100 …），其余静默。
     // 汇总**不走 `warn`**：它的键是完整消息，一旦文案在别处先被说过就会把它去重掉
     // —— 防刷屏装置不能漏掉自己唯一的汇总。
@@ -238,7 +291,11 @@ export class PrevLayerResolverPlugin {
       this.nextSummaryAtFolded.get(category) ?? 1,
       suppressed,
     );
-    if (nextSummaryAt === null) return;
+
+    if (nextSummaryAt === null) {
+      return;
+    }
+
     const summary = summarize(suppressed);
     this.warnedMessages.add(summary);
     this.logger?.warn?.(summary);
@@ -257,7 +314,11 @@ export class PrevLayerResolverPlugin {
     issuer?: string;
   }): ResolvedThemeTarget | null {
     const prefix = matchSpecifier(request);
-    if (!prefix) return null;
+
+    if (!prefix) {
+      return null;
+    }
+
     // 拿不到 issuer 时不告警，就会把「上游 contextInfo 形态漂移」表现成和「写在层外」
     // 一样的 Module not found，而后者有告警。文案无可变内容，`warn` 去重后只出一行。
     if (!issuer) {
@@ -265,17 +326,23 @@ export class PrevLayerResolverPlugin {
         '[plugin-prev-layer-resolver] 匹配到 @theme-prev/* 但拿不到导入者（issuer），已交回官方解析。' +
           '通常是上游不再把 contextInfo 挂成 request.context，请升级 plugin-prev-layer-resolver。',
       );
+
       return null;
     }
 
     const componentName = request!.slice(prefix.length);
-    if (!componentName) return null;
+
+    if (!componentName) {
+      return null;
+    }
+
     // query/fragment 不属于组件名，但属于改写后的请求：官方别名对 `@theme/Logo?raw` 一样生效
     // 并把尾部带回（实测），故用裸名定位文件、把尾部拼回落点。切法同上游 `ParseModule`：
     // 第一个 `?` 或 `#` 起整段是尾部。
     const sep = componentName.search(/[?#]/);
     const base = sep < 0 ? componentName : componentName.slice(0, sep);
     const tail = sep < 0 ? '' : componentName.slice(sep);
+
     // 组件名为何是不可信输入、拒哪些形状：判据在 `resolve.mts` 的 `isSafeComponentName`。
     // 只校验裸名 base：尾部不进 path.join，拿整串去校验会把 `?url=https://…` 里的空段、
     // `?path=C:\…` 里的反斜杠误判成不安全。告警走 warnSample：消息里带用户写的组件名，
@@ -289,6 +356,7 @@ export class PrevLayerResolverPlugin {
           `[plugin-prev-layer-resolver] 截至这里，另有 ${suppressed} 条「组件名不是安全的相对路径」的告警已被折叠` +
           '（首批已列出，见上；继续增长时按量级补报）。这些请求全部保持官方解析。',
       );
+
       return null;
     }
 
@@ -297,6 +365,7 @@ export class PrevLayerResolverPlugin {
     // 「设计取舍」的「缓存键的分隔符取 NUL」。
     const cacheKey = `${this.fingerprint()}\0${prefix}\0${componentName}\0${issuer}`;
     const hit = this.resolutionCache.get(cacheKey);
+
     if (hit !== undefined) {
       // Watch 模式下缓存要跟得上磁盘，两个方向都要重看：
       // ① 「谁该赢」可能变了 —— 更近的层刚新增了同名组件；只复查原落点会把答案永久钉在
@@ -312,7 +381,11 @@ export class PrevLayerResolverPlugin {
           ? resolveComponentInLayer(this.layers[hit.targetIndex], base)
           : undefined;
       const cachedBase = tail ? hit.target.slice(0, -tail.length) : hit.target;
-      if (current === cachedBase) return hit;
+
+      if (current === cachedBase) {
+        return hit;
+      }
+
       this.resolutionCache.delete(cacheKey);
     }
 
@@ -324,8 +397,11 @@ export class PrevLayerResolverPlugin {
     // （dev/watch 下不可恢复）；负结论每次现算，代价只是字符串比较 + 有限次 exists。
     const resolved =
       result && tail ? { ...result, target: result.target + tail } : result;
-    if (resolved && this.resolutionCache.size < this.resolutionCacheMax)
+
+    if (resolved && this.resolutionCache.size < this.resolutionCacheMax) {
       this.resolutionCache.set(cacheKey, resolved);
+    }
+
     return resolved;
   }
 
@@ -338,6 +414,7 @@ export class PrevLayerResolverPlugin {
   }): ResolvedThemeTarget | null {
     const { layers } = this;
     const issuerIndex = findIssuerLayerIndex(layers, issuer, this.realpathOf);
+
     // 导入者不在任何已知层里 → 保持官方行为（最常见的误用与两条真实退化路径的共同出口）。
     if (issuerIndex < 0) {
       // 按类别限流，而不是按完整消息：消息里带 issuer 路径，一个 pnpm 布局差异就能产生上千个
@@ -357,25 +434,34 @@ export class PrevLayerResolverPlugin {
           `[plugin-prev-layer-resolver] 截至这里，另有 ${suppressed} 条「导入者不属于任何已知层」的告警已被折叠` +
           '（首批已列出，见上；继续增长时按量级补报）。整条 @theme-prev/* 对这些导入者都保持官方解析。',
       );
+
       return null;
     }
 
     const targetIndex = this.findTargetLayerIndex(issuerIndex, componentName);
+
     // 落点必须在导入者下方：`>=` 之外的一切都是同一条不变量违规，这里是它**唯一**的判据
     // （为什么取 `>=` 见 README「告警」第 2 条）。{@link findTargetLayerIndex} 的扫描
     // 条件本就保证成立，所以这条只由替换了它的子类触达。
     if (targetIndex >= issuerIndex) {
       this.reportInvariantViolation(componentName, issuerIndex, targetIndex);
+
       return null;
     }
 
     // `targetIndex < 0` = 导入者下方没有任何层提供该组件 → 交回官方解析。不回落 `@theme`：
     // 语义正好相反，理由见类文档。
-    if (targetIndex < 0) return null;
+    if (targetIndex < 0) {
+      return null;
+    }
+
     const targetLayer = layers[targetIndex]!;
     const target = resolveComponentInLayer(targetLayer, componentName);
+
     // 解析不到文件 → 交回官方解析（表现为真实的 Module not found，不静默产出坏产物）
-    if (!target) return null;
+    if (!target) {
+      return null;
+    }
 
     // 落到了 stub 层：告警一次，否则使用者会以为自己拿到的是实现。
     if (targetLayer.kind === 'fallback') {
@@ -402,6 +488,7 @@ export class PrevLayerResolverPlugin {
     // `Resolver.js`：`ensureHook` 会创建未知 hook、恒不抛，用它自检等于没有护栏），
     // 自检拿到的那份就是每次改写要用的那份。为什么要自检，见 README「告警」第 4 条。
     let target: ReturnType<ResolverLike['getHook']>;
+
     try {
       target = resolver.getHook('internal-resolve');
     } catch (error) {
@@ -411,20 +498,39 @@ export class PrevLayerResolverPlugin {
       );
       // 不 tap：整条 `@theme-prev/*` 交回官方解析（表现为真实的 Module not found）
       this.logger?.warn?.(error);
+
       return;
     }
 
     resolver.getHook('resolve').tapAsync('PrevLayerResolverPlugin', ((
-      request,
-      resolveContext,
+      request: ResolveRequestLike,
+      resolveContext: ResolveContextLike,
       callback: ResolveCallback,
     ) => {
       try {
+        // webpack 5.114 起 `ResolverCachePlugin` 会按快照缓存**失败的解析**，快照只认
+        // `resolveContext.contextDependencies`：层目录原先只由 `layer-watch-loader` 登记在模块的
+        // 上下文依赖上，层里新增组件时 watcher 虽重编，缓存的那条失败解析却仍被复用。这里把层目录
+        // 补进解析上下文，webpack / rspack 两边的 `LazySet` 都提供 `add`。
+        if (
+          this.registerContextDependencies &&
+          matchSpecifier(request.request)
+        ) {
+          for (const layer of this.layers) {
+            if (layer.exists) {
+              resolveContext.contextDependencies?.add(layer.owner);
+            }
+          }
+        }
+
         const resolved = this.resolveTarget({
           request: request.request,
           issuer: resolveIssuer(request),
         });
-        if (!resolved) return callback();
+
+        if (!resolved) {
+          return callback();
+        }
 
         const nextRequest = {
           ...request,
@@ -435,10 +541,14 @@ export class PrevLayerResolverPlugin {
         // 改写后 entry 不能与栈上已有 entry 判等，否则 `doResolve` 直接抛
         // `Recursion in resolving`。判等走上游口径（见 `stackHasEntry`），而改写只换
         // `request`；`getHook` 返回的 hook 带名字（与 `label` 同一个前提）。
-        if (stackHasEntry(resolveContext?.stack, target.name!, resolved.target))
+        if (
+          stackHasEntry(resolveContext?.stack, target.name!, resolved.target)
+        ) {
           return callback();
+        }
 
         const label = `${request.request} -> ${resolved.via}`;
+
         return resolver.doResolve(
           target,
           nextRequest,
@@ -457,8 +567,10 @@ export class PrevLayerResolverPlugin {
                   error ? `（${error.message}）` : '（doResolve 未返回结果）'
                 }`,
               );
+
               return callback();
             }
+
             return callback(null, result);
           },
         );
@@ -470,6 +582,7 @@ export class PrevLayerResolverPlugin {
             error instanceof Error ? error.message : String(error)
           }`,
         );
+
         return callback();
       }
     }) as ResolveHookHandler);
@@ -483,6 +596,7 @@ export class PrevLayerResolverPlugin {
         .map((layer) => layer.owner)
         .join('\0');
     }
+
     return this.layersFingerprint;
   }
 
